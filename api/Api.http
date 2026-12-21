@@ -3,3 +3,38 @@
 GET {{Api_HostAddress}}/orders
 
 ###
+
+GET {{Api_HostAddress}}/orders
+
+###
+
+@id=1003
+GET {{Api_HostAddress}}/orders/{{id}}
+
+###
+
+PATCH {{Api_HostAddress}}/orders/{{id}}/status
+Content-Type: application/json
+
+{ "status": "Delivered" }
+
+###
+
+POST {{Api_HostAddress}}/orders
+Content-Type: application/json
+
+{ "customerId": 2, "lines": [ { "productId": 1, "quantity": 3 }, { "productId": 3, "quantity": 5 } ] }
+
+###
+
+GET {{Api_HostAddress}}/experiments
+
+###
+
+GET {{Api_HostAddress}}/experiments
+
+###
+
+GET {{Api_HostAddress}}/orders
+
+###

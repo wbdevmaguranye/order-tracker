@@ -1,38 +1,36 @@
 using System.Text.Json.Serialization;
-using Api.Models;
-using Api.Services;
 using Api.Data;
+using Api.Dtos;
+using Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<OrderService>();
+builder.Services.AddDbContext<AppDbContext>(o =>
+{
+    o.UseSqlServer(builder.Configuration.GetConnectionString("OrderTracker"));
+    if (builder.Environment.IsDevelopment())
+        o.EnableSensitiveDataLogging();   // shows parameter values in the SQL log (dev only)
+});
 
-// Show enums as text ("Shipped") instead of numbers
+builder.Services.AddScoped<OrderService>();   // was AddSingleton: it now holds a scoped DbContext
+
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("OrderTracker")));
+
 var app = builder.Build();
 
-// List all orders
-app.MapGet("/orders", (OrderService service) => service.GetAll());
+app.MapGet("/orders", (OrderService service) => service.GetAllAsync());
 
-// Get one order, or 404
-app.MapGet("/orders/{id}", (int id, OrderService service) =>
-{
-    var order = service.GetById(id);
-    return order is null ? Results.NotFound() : Results.Ok(order);
-});
+app.MapGet("/orders/{id}", async (int id, OrderService service) =>
+    await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());
 
-// Change an order's status, or 404
-app.MapPatch("/orders/{id}/status", (int id, UpdateStatusRequest request, OrderService service) =>
-{
-    var updated = service.UpdateStatus(id, request.Status);
-    return updated is null ? Results.NotFound() : Results.Ok(updated);
-});
+app.MapPatch("/orders/{id}/status", async (int id, UpdateStatusRequest request, OrderService service) =>
+    await service.UpdateStatusAsync(id, request.Status) ? Results.NoContent() : Results.NotFound());
+
+app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =>
+    await service.PlaceOrderAsync(request) is int id
+        ? Results.Created($"/orders/{id}", new { id })
+        : Results.BadRequest("Unknown customer or product"));
 
 app.Run();
-
-// The JSON body for the PATCH request
-public record UpdateStatusRequest(OrderStatus Status);
