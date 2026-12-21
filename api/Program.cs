@@ -1,8 +1,9 @@
-using System.Text.Json.Serialization;
 using Api.Data;
 using Api.Dtos;
+using Api.Entities;
 using Api.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,7 +39,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Order Tracker API"));
 }
 
-app.MapGet("/orders", (OrderService service) => service.GetAllAsync());
+app.MapGet("/orders", (OrderService service, int page = 1, int pageSize = 20, OrderStatus? status = null) =>
+    service.GetPageAsync(page, pageSize, status));
 
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());

@@ -7,15 +7,30 @@ namespace Api.Services;
 
 public class OrderService(AppDbContext db)
 {
-    public Task<List<OrderSummaryDto>> GetAllAsync() =>
-        db.Orders
-            .AsNoTracking()
-            .OrderBy(o => o.Id)
+    public async Task<PagedResult<OrderSummaryDto>> GetPageAsync(int page, int pageSize, OrderStatus? status)
+    {
+        page = Math.Max(page, 1);                    // no page 0 or below
+        pageSize = Math.Clamp(pageSize, 1, 100);     // never let a client ask for 10,000
+
+        var query = db.Orders.AsNoTracking();
+        if (status is not null)
+            query = query.Where(o => o.Status == status);   // optional filter, uses IX_Orders_Status
+
+        var total = await query.CountAsync();        // round trip 1: how many in total
+
+        var items = await query                      // round trip 2: just this page
+            .OrderByDescending(o => o.PlacedAt)
+            .ThenByDescending(o => o.Id)             // tie-breaker: a stable order across pages
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(o => new OrderSummaryDto(
                 o.Id, o.Customer.Name, o.Status, o.PlacedAt,
                 o.Lines.Sum(l => l.Quantity * l.UnitPrice),
                 o.Lines.Count))
             .ToListAsync();
+
+        return new PagedResult<OrderSummaryDto>(items, page, pageSize, total);
+    }
 
     public Task<OrderDetailDto?> GetByIdAsync(int id) =>
         db.Orders

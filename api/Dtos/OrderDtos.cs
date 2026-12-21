@@ -15,3 +15,8 @@ public record UpdateStatusRequest(OrderStatus Status);
 
 public record PlaceOrderLine(int ProductId, int Quantity);
 public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines);
+
+public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
+{
+    public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
+}
