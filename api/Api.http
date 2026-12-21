@@ -1,0 +1,5 @@
+﻿@Api_HostAddress = https://localhost:7173
+
+GET {{Api_HostAddress}}/orders
+
+###

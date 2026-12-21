@@ -1,0 +1,59 @@
+﻿using Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // Rules that conventions can't guess: lengths, precision, indexes
+        b.Entity<Customer>().Property(c => c.Name).HasMaxLength(100);
+        b.Entity<Customer>().Property(c => c.Email).HasMaxLength(200);
+
+        b.Entity<Product>().Property(p => p.Sku).HasMaxLength(20);
+        b.Entity<Product>().Property(p => p.Name).HasMaxLength(100);
+        b.Entity<Product>().Property(p => p.Price).HasPrecision(10, 2);
+        b.Entity<Product>().HasIndex(p => p.Sku).IsUnique();
+
+        b.Entity<Order>().Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        b.Entity<Order>().Property(o => o.Note).HasMaxLength(500);
+        b.Entity<Order>().HasIndex(o => o.Status);
+
+        b.Entity<OrderLine>().Property(l => l.UnitPrice).HasPrecision(10, 2);
+
+        // Seed data: the same data as Day 3
+        b.Entity<Customer>().HasData(
+            new Customer { Id = 1, Name = "Acme Ltd", Email = "info@acme.com" },
+            new Customer { Id = 2, Name = "Bolt & Co", Email = "hello@bolt.co" },
+            new Customer { Id = 3, Name = "Cogworks" },
+            new Customer { Id = 4, Name = "Dynamo plc", Email = "orders@dynamo.com" });
+
+        b.Entity<Product>().HasData(
+            new Product { Id = 1, Sku = "WID-01", Name = "Widget", Price = 25.00m },
+            new Product { Id = 2, Sku = "GAD-01", Name = "Gadget", Price = 89.99m },
+            new Product { Id = 3, Sku = "BLT-20", Name = "Bolt pack", Price = 4.50m },
+            new Product { Id = 4, Sku = "TK-100", Name = "Toolkit", Price = 150.00m });
+
+        b.Entity<Order>().HasData(
+            new Order { Id = 1001, CustomerId = 1, Status = OrderStatus.New, PlacedAt = new DateTime(2026, 11, 2) },
+            new Order { Id = 1002, CustomerId = 2, Status = OrderStatus.Picking, PlacedAt = new DateTime(2026, 11, 5) },
+            new Order { Id = 1003, CustomerId = 3, Status = OrderStatus.Shipped, PlacedAt = new DateTime(2026, 10, 28) },
+            new Order { Id = 1004, CustomerId = 1, Status = OrderStatus.Delivered, PlacedAt = new DateTime(2026, 10, 15) },
+            new Order { Id = 1005, CustomerId = 4, Status = OrderStatus.Cancelled, PlacedAt = new DateTime(2026, 11, 10), Note = "Customer cancelled" });
+
+        b.Entity<OrderLine>().HasData(
+            new OrderLine { Id = 1, OrderId = 1001, ProductId = 1, Quantity = 10, UnitPrice = 25.00m },
+            new OrderLine { Id = 2, OrderId = 1001, ProductId = 4, Quantity = 2, UnitPrice = 150.00m },
+            new OrderLine { Id = 3, OrderId = 1002, ProductId = 2, Quantity = 1, UnitPrice = 89.99m },
+            new OrderLine { Id = 4, OrderId = 1003, ProductId = 4, Quantity = 5, UnitPrice = 150.00m },
+            new OrderLine { Id = 5, OrderId = 1003, ProductId = 3, Quantity = 20, UnitPrice = 4.50m },
+            new OrderLine { Id = 6, OrderId = 1004, ProductId = 1, Quantity = 4, UnitPrice = 25.00m },
+            new OrderLine { Id = 7, OrderId = 1004, ProductId = 3, Quantity = 10, UnitPrice = 4.50m });
+    }
+}
