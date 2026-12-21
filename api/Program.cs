@@ -18,7 +18,25 @@ builder.Services.AddScoped<OrderService>();   // was AddSingleton: it now holds 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+builder.Services.AddOpenApi();
+builder.Services.AddCors(o => o.AddPolicy("web", p => p
+    .WithOrigins("http://localhost:5173")   // the front end's dev server (Vite)
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;   // numbers must be numbers
+});
+
 var app = builder.Build();
+
+app.UseCors("web");
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();                                    // /openapi/v1.json
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Order Tracker API"));
+}
 
 app.MapGet("/orders", (OrderService service) => service.GetAllAsync());
 
