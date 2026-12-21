@@ -1,5 +1,4 @@
-﻿using Api.Models;
-
+﻿
 namespace Api.Entities;
 
 public class Customer
