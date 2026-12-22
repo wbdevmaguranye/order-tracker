@@ -1,0 +1,107 @@
+import { Link, useNavigate } from 'react-router';
+import type { OrderSummary } from '../api/types';
+import { cn } from '../lib/cn';
+import { formatDate, formatMoney } from '../lib/format';
+import { orderPath } from '../lib/paths';
+import { OrderStatusBadge } from './OrderStatusBadge';
+
+interface OrdersTableProps {
+  orders: OrderSummary[] | undefined;
+  loading: boolean; // first load: show placeholder rows
+  busy?: boolean;   // a later page or filter is loading: dim the old rows
+  selectedId?: number | null;      // the highlighted row
+  onSelect?: (id: number) => void; // a row was clicked once
+  className?: string;
+}
+
+// The table's colours, each with its light and dark value, kept together so they are easy to adjust.
+const colors = {
+  // Grid lines between rows and columns: --grid, a see-through grey so the lines look the same on
+  // white and on shaded rows.
+  grid: '[--grid:color-mix(in_oklab,var(--color-gray-200)_70%,transparent)] dark:[--grid:color-mix(in_oklab,var(--color-gray-700)_45%,transparent)]',
+  // Every other row is shaded; the row under the pointer a little more.
+  row: 'even:bg-gray-50 hover:bg-gray-100 dark:even:bg-gray-800/40 dark:hover:bg-gray-800/80',
+  // The selected row, in the brand orange. In dark mode the tint stays light and the outline carries the
+  // orange: a stronger orange tint on the dark blue background turns brown.
+  selected:
+    'bg-orange-50 outline -outline-offset-1 outline-orange-300 dark:bg-orange-500/10 dark:outline-orange-500/80',
+};
+
+// The header's lines and every column line are inset shadows, not borders: with collapsed table borders
+// a border stays behind when the sticky header moves, a shadow moves with it. Drawing the column lines
+// the same way in the header and the body keeps them in line. The lines between body rows are borders.
+const th =
+  'px-4 py-3 font-medium shadow-[inset_0_-1px_0_var(--grid)] not-first:shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]';
+const td = 'px-4 py-3 not-first:shadow-[inset_1px_0_0_var(--grid)]';
+
+export function OrdersTable({ orders, loading, busy = false, selectedId = null, onSelect, className }: OrdersTableProps) {
+  const navigate = useNavigate();
+
+  return (
+    <div
+      className={cn(
+        'scrollbar overflow-auto rounded-lg border border-gray-200 bg-white transition-opacity dark:border-gray-800 dark:bg-gray-900',
+        busy && 'opacity-60',
+        className,
+      )}
+    >
+      <table className={cn('min-w-full text-sm', colors.grid)}>
+        <thead className="sticky top-0 z-10 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+          <tr>
+            <th className={th}>Order</th>
+            <th className={th}>Customer</th>
+            <th className={th}>Status</th>
+            <th className={th}>Placed</th>
+            <th className={cn(th, 'text-right')}>Lines</th>
+            <th className={cn(th, 'text-right')}>Total</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-(--grid)">
+          {loading ? (
+            Array.from({ length: 8 }, (_, i) => (
+              <tr key={i}>
+                <td colSpan={6} className={td}>
+                  <div className="h-4 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+                </td>
+              </tr>
+            ))
+          ) : !orders || orders.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="px-4 py-12 text-center text-gray-500 dark:text-gray-400">
+                No orders match this filter.
+              </td>
+            </tr>
+          ) : (
+            orders.map(order => {
+              const selected = order.id === selectedId;
+              return (
+                <tr
+                  key={order.id}
+                  // One click selects the row; a double click opens the order.
+                  onClick={() => onSelect?.(order.id)}
+                  onDoubleClick={() => navigate(orderPath(order.id))}
+                  className={cn('cursor-pointer', selected ? colors.selected : colors.row)}
+                >
+                  <td className={cn(td, 'font-medium')}>
+                    {/* A real link too: one click on the number opens the order, and keyboard users
+                        and "open in new tab" work. The click also reaches the row, which selects it. */}
+                    <Link to={orderPath(order.id)} className="text-blue-700 hover:underline dark:text-blue-400">
+                      #{order.id}
+                    </Link>
+                  </td>
+                  <td className={td}>{order.customer}</td>
+                  <td className={td}>
+                    <OrderStatusBadge status={order.status} />
+                  </td>
+                  <td className={cn(td, 'text-gray-600 dark:text-gray-400')}>{formatDate(order.placedAt)}</td>
+                  <td className={cn(td, 'text-right tabular-nums')}>{order.lineCount}</td>
+                  <td className={cn(td, 'text-right font-medium tabular-nums')}>{formatMoney(order.total)}</td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}

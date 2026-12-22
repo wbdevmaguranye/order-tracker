@@ -11,7 +11,7 @@ const buttonClass =
   'rounded-md border border-gray-300 bg-white px-3 py-1.5 font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800';
 
 const currentClass =
-  'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-50 dark:border-orange-500/80 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/10';
+  'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-50 dark:border-orange-300 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/10';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
