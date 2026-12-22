@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/* Thin, quiet scrollbar for scroll areas inside the app, such as the orders table. */
+@utility scrollbar {
+  @apply scrollbar-thin scrollbar-thumb-orange-200;
+
+  &:hover {
+    @apply scrollbar-thumb-orange-200;
+  }
+}
