@@ -1,0 +1,19 @@
+import { create } from 'zustand';
+
+interface UiState {
+  pageSize: number;                        // state
+  setPageSize: (size: number) => void;     // action
+
+  // The order highlighted in the orders table. Kept here rather than in the page,
+  // so it is still highlighted when you come back from that order's details.
+  selectedOrderId: number | null;
+  selectOrder: (id: number | null) => void;
+}
+
+export const useUiStore = create<UiState>(set => ({
+  pageSize: 20,
+  setPageSize: size => set({ pageSize: size }),
+
+  selectedOrderId: null,
+  selectOrder: id => set({ selectedOrderId: id }),
+}));
