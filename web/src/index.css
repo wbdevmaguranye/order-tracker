@@ -11,11 +11,42 @@
   }
 }
 
-/* Thin, quiet scrollbar for scroll areas inside the app, such as the orders table. */
+/* Thin, quiet scrollbar for scroll areas inside the app, such as the orders table: a grey that suits
+   each theme, a shade stronger while the pointer is over the area. Grey, not orange, so it does not
+   compete with the orange of the selected row.
+   Chrome, Edge and Safari draw it from their own scrollbar parts (::-webkit-scrollbar), which take any
+   width: --scrollbar-size sets it. Firefox has no such parts and gets the standard "thin", the thinnest
+   it offers. The standard properties are only set for browsers without those parts, because Chrome and
+   Edge ignore the parts on an element that sets them. */
 @utility scrollbar {
-  @apply scrollbar-thin scrollbar-thumb-orange-200;
+  --scrollbar-size: 6px;
+  --scrollbar-thumb: var(--color-gray-300);
 
   &:hover {
-    @apply scrollbar-thumb-orange-200;
+    --scrollbar-thumb: var(--color-gray-400);
+  }
+  &:where(.dark, .dark *) {
+    --scrollbar-thumb: var(--color-gray-600);
+  }
+  &:where(.dark, .dark *):hover {
+    --scrollbar-thumb: var(--color-gray-500);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  &::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--scrollbar-thumb);
   }
 }

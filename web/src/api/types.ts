@@ -1,0 +1,41 @@
+export type OrderStatus = 'New' | 'Picking' | 'Shipped' | 'Delivered' | 'Cancelled';
+
+export const ORDER_STATUSES: OrderStatus[] = ['New', 'Picking', 'Shipped', 'Delivered', 'Cancelled'];
+
+export interface OrderSummary {
+  id: number;
+  customer: string;
+  status: OrderStatus;
+  placedAt: string;   // DateTime arrives as an ISO string in JSON
+  total: number;      // decimal arrives as a JSON number
+  lineCount: number;
+}
+
+export interface OrderLine {
+  product: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface OrderDetail {
+  id: number;
+  customer: string;
+  status: OrderStatus;
+  placedAt: string;
+  note: string | null;
+  lines: OrderLine[];
+  total: number;
+}
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export interface PlaceOrderRequest {
+  customerId: number;
+  lines: { productId: number; quantity: number }[];
+}
