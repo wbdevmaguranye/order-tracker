@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* dark: classes apply when <html> has the "dark" class (set in index.html and by the theme switch),
+   instead of following the Windows/macOS setting directly. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The browser's own parts of the page (the status dropdown's list, scrollbar arrows) follow the theme too. */
+@layer base {
+  :root.dark {
+    color-scheme: dark;
+  }
+}
+
 /* Thin, quiet scrollbar for scroll areas inside the app, such as the orders table. */
 @utility scrollbar {
   @apply scrollbar-thin scrollbar-thumb-orange-200;
