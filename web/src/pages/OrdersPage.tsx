@@ -81,6 +81,8 @@ export function OrdersPage() {
           busy={loading && !!data}
           selectedId={selectedOrderId}
           onSelect={selectOrder}
+          // Numbered from the page the rows belong to: with 20 rows a page, page 2 starts at 21.
+          firstRowNumber={data ? (data.page - 1) * data.pageSize + 1 : 1}
           className="min-h-0 flex-1"
         />
       )}

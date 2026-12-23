@@ -11,8 +11,11 @@ interface OrdersTableProps {
   busy?: boolean;   // a later page or filter is loading: dim the old rows
   selectedId?: number | null;      // the highlighted row
   onSelect?: (id: number) => void; // a row was clicked once
+  firstRowNumber?: number;         // the # of the first row: numbering carries on across pages
   className?: string;
 }
+
+const columnCount = 7;
 
 // The table's colours, each with its light and dark value, kept together so they are easy to adjust.
 const colors = {
@@ -37,7 +40,15 @@ const th =
 const td = 'whitespace-nowrap px-4 py-3 not-first:shadow-[inset_1px_0_0_var(--grid)]';
 const customerCol = 'w-full';
 
-export function OrdersTable({ orders, loading, busy = false, selectedId = null, onSelect, className }: OrdersTableProps) {
+export function OrdersTable({
+  orders,
+  loading,
+  busy = false,
+  selectedId = null,
+  onSelect,
+  firstRowNumber = 1,
+  className,
+}: OrdersTableProps) {
   const navigate = useNavigate();
 
   return (
@@ -51,6 +62,7 @@ export function OrdersTable({ orders, loading, busy = false, selectedId = null, 
       <table className={cn('min-w-full text-sm', colors.grid)}>
         <thead className="sticky top-0 z-10 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
           <tr>
+            <th className={cn(th, 'text-right')}>#</th>
             <th className={th}>Order</th>
             <th className={cn(th, customerCol)}>Customer</th>
             <th className={th}>Status</th>
@@ -63,19 +75,19 @@ export function OrdersTable({ orders, loading, busy = false, selectedId = null, 
           {loading ? (
             Array.from({ length: 8 }, (_, i) => (
               <tr key={i}>
-                <td colSpan={6} className={td}>
+                <td colSpan={columnCount} className={td}>
                   <div className="h-4 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
                 </td>
               </tr>
             ))
           ) : !orders || orders.length === 0 ? (
             <tr>
-              <td colSpan={6} className="px-4 py-12 text-center text-gray-500 dark:text-gray-400">
+              <td colSpan={columnCount} className="px-4 py-12 text-center text-gray-500 dark:text-gray-400">
                 No orders match this filter.
               </td>
             </tr>
           ) : (
-            orders.map(order => {
+            orders.map((order, index) => {
               const selected = order.id === selectedId;
               return (
                 <tr
@@ -85,11 +97,16 @@ export function OrdersTable({ orders, loading, busy = false, selectedId = null, 
                   onDoubleClick={() => navigate(orderPath(order.id))}
                   className={cn('cursor-pointer', selected ? colors.selected : colors.row)}
                 >
+                  {/* The row's place in the list, for counting only: it changes with the page and the
+                      filter, so the order number is what identifies an order. */}
+                  <td className={cn(td, 'text-right tabular-nums text-gray-400 dark:text-gray-500')}>
+                    {(firstRowNumber + index).toLocaleString('en-GB')}
+                  </td>
                   <td className={cn(td, 'font-medium')}>
                     {/* A real link too: one click on the number opens the order, and keyboard users
                         and "open in new tab" work. The click also reaches the row, which selects it. */}
                     <Link to={orderPath(order.id)} className="text-blue-700 hover:underline dark:text-blue-400">
-                      #{order.id}
+                      {order.id}
                     </Link>
                   </td>
                   {/* The page's text can't be selected (see OrdersPage), except the customer's name. */}
