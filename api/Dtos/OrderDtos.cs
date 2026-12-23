@@ -1,4 +1,5 @@
 ﻿using Api.Entities;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Dtos;
 
@@ -16,9 +17,19 @@ public record UpdateStatusRequest(OrderStatus Status);
 public record PlaceOrderLine(int ProductId, int Quantity);
 public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines);
 
-// The filters of the order list and its totals, read from the query string:
-// status; search (an order number or part of a customer name); from, to (days placed, yyyy-MM-dd, both included).
-public record OrderFilter(OrderStatus? Status, string? Search, DateOnly? From, DateOnly? To);
+// The filters of the order list and its totals, read from the query string. A list takes several values
+// by repeating its key: ?status=New&status=Cancelled&order=11003&order=9887&customer=344.
+// from, to: days placed (yyyy-MM-dd), both included. A filter that is left out doesn't filter.
+public record OrderFilter(
+    [FromQuery(Name = "status")] OrderStatus[]? Statuses,
+    [FromQuery(Name = "order")] int[]? OrderIds,
+    [FromQuery(Name = "customer")] int[]? CustomerIds,
+    DateOnly? From,
+    DateOnly? To);
+
+// Choices for the order number and customer pick lists.
+public record OrderOptionDto(int Id, string Customer);
+public record CustomerOptionDto(int Id, string Name);
 
 // Totals over every order that matches the filters, not just one page.
 public record OrderTotalsDto(int Orders, int Customers, int LineItems, decimal Value);

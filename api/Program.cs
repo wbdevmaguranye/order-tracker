@@ -2,6 +2,7 @@ using Api.Data;
 using Api.Dtos;
 using Api.Entities;
 using Api.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -15,6 +16,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 });
 
 builder.Services.AddScoped<OrderService>();   // was AddSingleton: it now holds a scoped DbContext
+builder.Services.AddScoped<CustomerService>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -39,12 +41,19 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Order Tracker API"));
 }
 
-// The filters (status, search, from, to) come from the query string: see OrderFilter.
+// The filters (status, order, customer, from, to) come from the query string: see OrderFilter.
 app.MapGet("/orders", (OrderService service, [AsParameters] OrderFilter filter, int page = 1, int pageSize = 20) =>
     service.GetPageAsync(page, pageSize, filter));
 
 app.MapGet("/orders/totals", (OrderService service, [AsParameters] OrderFilter filter) =>
     service.GetTotalsAsync(filter));
+
+// Pick list choices: order numbers starting with `search`; customers whose name contains it (or by ids).
+app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 20) =>
+    service.LookupAsync(search, limit));
+
+app.MapGet("/customers", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
+    service.FindAsync(search, ids, limit));
 
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());

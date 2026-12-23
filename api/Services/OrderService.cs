@@ -44,22 +44,35 @@ public class OrderService(AppDbContext db)
             Value: await lines.SumAsync(l => l.Quantity * l.UnitPrice));   // 0 when nothing matches
     }
 
+    // Order numbers for the order number pick list: those that start with `search`, so 110 finds 110,
+    // 1100 to 1109, 11000 to 11099 and so on; with no search, the newest orders. Each comes with its
+    // customer, to tell them apart. The number is compared as text, so no index helps: fine at this size.
+    public Task<List<OrderOptionDto>> LookupAsync(string? search, int limit)
+    {
+        limit = Math.Clamp(limit, 1, 100);
+        var term = search?.Trim();
+
+        IQueryable<Order> query = db.Orders.AsNoTracking();
+        if (string.IsNullOrEmpty(term))
+            query = query.OrderByDescending(o => o.Id);
+        else if (term.All(char.IsAsciiDigit))
+            query = query.Where(o => o.Id.ToString().StartsWith(term)).OrderBy(o => o.Id);
+        else
+            return Task.FromResult(new List<OrderOptionDto>());   // an order number is digits only
+
+        return query.Take(limit).Select(o => new OrderOptionDto(o.Id, o.Customer.Name)).ToListAsync();
+    }
+
     // The order list's filters, shared by the list and its totals so the two always agree.
+    // Each list filter matches any of its values: status New or Cancelled, order 11003 or 9887.
     private static IQueryable<Order> Filter(IQueryable<Order> query, OrderFilter filter)
     {
-        if (filter.Status is { } status)
-            query = query.Where(o => o.Status == status);   // uses IX_Orders_Status
-
-        // Search: text matches customer names that contain it; a number also matches order numbers
-        // that start with it, so 110 finds 110, 1100 to 1109, 11000 to 11099 and so on.
-        // No index can serve either (the number is compared as text), which is fine at this size.
-        var term = filter.Search?.Trim();
-        if (!string.IsNullOrEmpty(term))
-        {
-            query = term.All(char.IsAsciiDigit)
-                ? query.Where(o => o.Id.ToString().StartsWith(term) || o.Customer.Name.Contains(term))
-                : query.Where(o => o.Customer.Name.Contains(term));
-        }
+        if (filter.Statuses is { Length: > 0 } statuses)
+            query = query.Where(o => statuses.Contains(o.Status));   // uses IX_Orders_Status
+        if (filter.OrderIds is { Length: > 0 } orderIds)
+            query = query.Where(o => orderIds.Contains(o.Id));
+        if (filter.CustomerIds is { Length: > 0 } customerIds)
+            query = query.Where(o => customerIds.Contains(o.CustomerId));
 
         // Date placed, between two days, both included.
         if (filter.From is { } from)
