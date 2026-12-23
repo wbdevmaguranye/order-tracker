@@ -1,6 +1,7 @@
 using Api.Data;
 using Api.Dtos;
 using Api.Entities;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services;
@@ -86,6 +87,53 @@ public class ProductService(AppDbContext db)
             .Select(p => new ProductOptionDto(p.Id, p.Sku, p.Name, p.Price))
             .ToListAsync();
     }
+
+    // A new product. Its SKU can't be another product's.
+    public async Task<SaveResult<ProductOptionDto>> CreateAsync(ProductRequest request)
+    {
+        var product = new Product();
+        request.ApplyTo(product);
+        if (await SkuTakenAsync(product.Sku, exceptId: null) is { } taken) return SaveResult<ProductOptionDto>.Taken(taken);
+
+        db.Products.Add(product);
+        return await SaveAsync(product);
+    }
+
+    // New details for a product. A new price is for orders from now on: each order line keeps the price it
+    // was added at. A new name or SKU shows on every order, as lines refer to the product for those.
+    public async Task<SaveResult<ProductOptionDto>> UpdateAsync(int id, ProductRequest request)
+    {
+        var product = await db.Products.FindAsync(id);
+        if (product is null) return SaveResult<ProductOptionDto>.NotFound();
+
+        request.ApplyTo(product);
+        if (await SkuTakenAsync(product.Sku, exceptId: id) is { } taken) return SaveResult<ProductOptionDto>.Taken(taken);
+
+        return await SaveAsync(product);
+    }
+
+    // Saves, or says the SKU is taken if another product got it in the moment since it was checked (the
+    // unique index on Sku turns the second one down).
+    private async Task<SaveResult<ProductOptionDto>> SaveAsync(Product product)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return SaveResult<ProductOptionDto>.Taken(SkuTaken(product.Sku, other: null));
+        }
+        return SaveResult<ProductOptionDto>.Saved(new ProductOptionDto(product.Id, product.Sku, product.Name, product.Price));
+    }
+
+    private async Task<string?> SkuTakenAsync(string sku, int? exceptId) =>
+        await db.Products.Where(p => p.Sku == sku && p.Id != exceptId).Select(p => p.Name).FirstOrDefaultAsync() is { } other
+            ? SkuTaken(sku, other)
+            : null;
+
+    private static string SkuTaken(string sku, string? other) =>
+        $"SKU {sku} is already used{(other is null ? "" : $", by {other}")}: each product needs its own.";
 
     // The products the filter lists: with an order filter on, only those sold in a matching order (a
     // list of mostly zeros would hide the few that were).

@@ -15,11 +15,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     protected override void OnModelCreating(ModelBuilder b)
     {
         // Rules that conventions can't guess: lengths, precision, indexes
-        b.Entity<Customer>().Property(c => c.Name).HasMaxLength(100);
-        b.Entity<Customer>().Property(c => c.Email).HasMaxLength(200);
+        b.Entity<Customer>().Property(c => c.Name).HasMaxLength(Customer.NameMaxLength);
+        b.Entity<Customer>().Property(c => c.Email).HasMaxLength(Customer.EmailMaxLength);
 
-        b.Entity<Product>().Property(p => p.Sku).HasMaxLength(20);
-        b.Entity<Product>().Property(p => p.Name).HasMaxLength(100);
+        b.Entity<Product>().Property(p => p.Sku).HasMaxLength(Product.SkuMaxLength);
+        b.Entity<Product>().Property(p => p.Name).HasMaxLength(Product.NameMaxLength);
         b.Entity<Product>().Property(p => p.Price).HasPrecision(10, 2);
         b.Entity<Product>().HasIndex(p => p.Sku).IsUnique();
 

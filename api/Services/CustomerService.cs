@@ -101,6 +101,40 @@ public class CustomerService(AppDbContext db)
             .ToListAsync();
     }
 
+    // A new customer. No two customers can share a name: the pick lists (the filters, a new order's
+    // customer) show only names, so two the same couldn't be told apart.
+    public async Task<SaveResult<CustomerDto>> CreateAsync(CustomerRequest request)
+    {
+        var customer = new Customer();
+        request.ApplyTo(customer);
+        if (await NameTakenAsync(customer.Name, exceptId: null) is { } taken) return SaveResult<CustomerDto>.Taken(taken);
+
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        return SaveResult<CustomerDto>.Saved(CustomerDto.From(customer));
+    }
+
+    // New details for a customer. Their orders show the new name: an order refers to its customer rather
+    // than keeping a copy of the name.
+    public async Task<SaveResult<CustomerDto>> UpdateAsync(int id, CustomerRequest request)
+    {
+        var customer = await db.Customers.FindAsync(id);
+        if (customer is null) return SaveResult<CustomerDto>.NotFound();
+
+        request.ApplyTo(customer);
+        if (await NameTakenAsync(customer.Name, exceptId: id) is { } taken) return SaveResult<CustomerDto>.Taken(taken);
+
+        await db.SaveChangesAsync();
+        return SaveResult<CustomerDto>.Saved(CustomerDto.From(customer));
+    }
+
+    // Why the name can't be used, if another customer has it. The comparison is the database's, which
+    // ignores case: "ACME LTD" is taken by "Acme Ltd".
+    private async Task<string?> NameTakenAsync(string name, int? exceptId) =>
+        await db.Customers.Where(c => c.Name == name && c.Id != exceptId).Select(c => c.Name).FirstOrDefaultAsync() is { } other
+            ? $"There's already a customer called {other}. If this is another one, add something to tell them apart, such as their town."
+            : null;
+
     // The customers the filter lists: with an order filter on, only those with a matching order (a list
     // of mostly zeros would hide the few who have one).
     private IQueryable<Customer> Customers(CustomerFilter filter)

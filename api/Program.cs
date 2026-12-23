@@ -95,6 +95,18 @@ app.MapGet("/customers/totals", (CustomerService service, [AsParameters] Custome
 app.MapGet("/customers/lookup", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
 
+// A new customer, or new details for one: answers with the customer as saved. 409 if another customer
+// has the name.
+app.MapPost("/customers", async (CustomerRequest request, CustomerService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : SaveAnswer(await service.CreateAsync(request), "customer", c => Results.Created($"/customers/{c.Id}", c)));
+
+app.MapPut("/customers/{id}", async (int id, CustomerRequest request, CustomerService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : SaveAnswer(await service.UpdateAsync(id, request), "customer", c => Results.Ok(c)));
+
 // The product list, each product with its sales. Filters: product, and status, from, to for which
 // orders the sales count: see ProductFilter.
 app.MapGet("/products", (ProductService service, [AsParameters] ProductFilter filter, int page = 1, int pageSize = 20) =>
@@ -106,6 +118,18 @@ app.MapGet("/products/totals", (ProductService service, [AsParameters] ProductFi
 // Pick list choices: products whose name or SKU contains `search` (or by ids).
 app.MapGet("/products/lookup", (ProductService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
+
+// A new product, or new details for one: answers with the product as saved. 409 if another product has
+// the SKU. A new price is for orders from now on: lines already on orders keep theirs.
+app.MapPost("/products", async (ProductRequest request, ProductService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : SaveAnswer(await service.CreateAsync(request), "product", p => Results.Created($"/products/{p.Id}", p)));
+
+app.MapPut("/products/{id}", async (int id, ProductRequest request, ProductService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : SaveAnswer(await service.UpdateAsync(id, request), "product", p => Results.Ok(p)));
 
 // The item list: one row per order line. The order list's filters, plus product: see ItemFilter.
 // (A fixed segment such as "items" wins over /orders/{id}.)
@@ -242,6 +266,15 @@ app.MapGet("/postcodes/{postcode}", async (string postcode, PostcodeService serv
 });
 
 app.Run();
+
+// The answer to saving a customer or product (`what`): it as saved, put as `saved` says; or why it wasn't.
+static IResult SaveAnswer<T>(SaveResult<T> result, string what, Func<T, IResult> saved) where T : class => result.Outcome switch
+{
+    SaveOutcome.Saved => saved(result.Value!),
+    SaveOutcome.NotFound => Results.NotFound($"That {what} wasn't found: someone may have removed it. Load the list again."),
+    SaveOutcome.Taken => Results.Conflict(result.Problem),
+    _ => throw new UnreachableException(),
+};
 
 // The answer to changing or removing a line: the order as it is now, or why the line was left as it was.
 static async Task<IResult> LineEdited(int id, int lineId, LineEditResult result, OrderService service) => result switch
