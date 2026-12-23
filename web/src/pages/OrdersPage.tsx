@@ -42,7 +42,9 @@ export function OrdersPage() {
 
   return (
     // Fills the content area: the header and pagination keep their size, the table takes the rest and scrolls.
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    // Its text can't be selected, so a drag or double click doesn't highlight it; the table opts the
+    // customer names back in.
+    <div className="flex min-h-0 flex-1 flex-col gap-4 select-none">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Orders</h1>

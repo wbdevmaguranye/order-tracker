@@ -30,9 +30,12 @@ const colors = {
 // The header's lines and every column line are inset shadows, not borders: with collapsed table borders
 // a border stays behind when the sticky header moves, a shadow moves with it. Drawing the column lines
 // the same way in the header and the body keeps them in line. The lines between body rows are borders.
+// Cells never wrap, so each column is as wide as its content; the Customer column (customerCol) takes
+// whatever width is left over.
 const th =
-  'px-4 py-3 font-medium shadow-[inset_0_-1px_0_var(--grid)] not-first:shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]';
-const td = 'px-4 py-3 not-first:shadow-[inset_1px_0_0_var(--grid)]';
+  'whitespace-nowrap px-4 py-3 font-medium shadow-[inset_0_-1px_0_var(--grid)] not-first:shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]';
+const td = 'whitespace-nowrap px-4 py-3 not-first:shadow-[inset_1px_0_0_var(--grid)]';
+const customerCol = 'w-full';
 
 export function OrdersTable({ orders, loading, busy = false, selectedId = null, onSelect, className }: OrdersTableProps) {
   const navigate = useNavigate();
@@ -49,7 +52,7 @@ export function OrdersTable({ orders, loading, busy = false, selectedId = null, 
         <thead className="sticky top-0 z-10 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
           <tr>
             <th className={th}>Order</th>
-            <th className={th}>Customer</th>
+            <th className={cn(th, customerCol)}>Customer</th>
             <th className={th}>Status</th>
             <th className={th}>Placed</th>
             <th className={cn(th, 'text-right')}>Lines</th>
@@ -89,7 +92,8 @@ export function OrdersTable({ orders, loading, busy = false, selectedId = null, 
                       #{order.id}
                     </Link>
                   </td>
-                  <td className={td}>{order.customer}</td>
+                  {/* The page's text can't be selected (see OrdersPage), except the customer's name. */}
+                  <td className={cn(td, 'select-text')}>{order.customer}</td>
                   <td className={td}>
                     <OrderStatusBadge status={order.status} />
                   </td>
