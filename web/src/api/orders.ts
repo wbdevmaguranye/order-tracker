@@ -1,7 +1,16 @@
 import { http } from './http';
 import type { OrderDetail, OrderStatus, OrderSummary, PagedResult, PlaceOrderRequest } from './types';
 
-export async function getOrders(params: { page: number; pageSize: number; status?: OrderStatus }) {
+export interface OrderListParams {
+  page: number;
+  pageSize: number;
+  status?: OrderStatus;
+  search?: string; // an order number (matches numbers starting with it) or part of a customer name
+  from?: string;   // yyyy-MM-dd: placed on or after this day
+  to?: string;     // yyyy-MM-dd: placed on or before this day
+}
+
+export async function getOrders(params: OrderListParams) {
   const { data } = await http.get<PagedResult<OrderSummary>>('/orders', { params });
   return data;
 }
