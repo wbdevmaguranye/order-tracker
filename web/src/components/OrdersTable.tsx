@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { OrderSummary } from '../api/types';
 import { cn } from '../lib/cn';
 import { formatDate, formatMoney } from '../lib/format';
 import { orderPath } from '../lib/paths';
+import { CopyButton } from './CopyButton';
 import { OrderStatusBadge } from './OrderStatusBadge';
 
 interface OrdersTableProps {
@@ -39,6 +41,22 @@ const th =
   'whitespace-nowrap px-4 py-3 font-medium shadow-[inset_0_-1px_0_var(--grid)] not-first:shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]';
 const td = 'whitespace-nowrap px-4 py-3 not-first:shadow-[inset_1px_0_0_var(--grid)]';
 const customerCol = 'w-full';
+
+// A value with a copy button after it. The button shows on the row under the pointer, on the selected
+// row and on keyboard focus, and always on a touch screen, which has no pointer to hover with. Hidden,
+// it still takes its space, so the columns don't change width when it appears.
+function Copyable({ value, label, children }: { value: string; label: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {children}
+      <CopyButton
+        value={value}
+        label={label}
+        className="opacity-0 group-hover:opacity-100 group-data-selected:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+      />
+    </span>
+  );
+}
 
 export function OrdersTable({
   orders,
@@ -83,7 +101,7 @@ export function OrdersTable({
           ) : !orders || orders.length === 0 ? (
             <tr>
               <td colSpan={columnCount} className="px-4 py-12 text-center text-gray-500 dark:text-gray-400">
-                No orders match this filter.
+                No orders match the filters.
               </td>
             </tr>
           ) : (
@@ -95,7 +113,8 @@ export function OrdersTable({
                   // One click selects the row; a double click opens the order.
                   onClick={() => onSelect?.(order.id)}
                   onDoubleClick={() => navigate(orderPath(order.id))}
-                  className={cn('cursor-pointer', selected ? colors.selected : colors.row)}
+                  data-selected={selected || undefined}
+                  className={cn('group cursor-pointer', selected ? colors.selected : colors.row)}
                 >
                   {/* The row's place in the list, for counting only: it changes with the page and the
                       filter, so the order number is what identifies an order. */}
@@ -105,16 +124,26 @@ export function OrdersTable({
                   <td className={cn(td, 'font-medium')}>
                     {/* A real link too: one click on the number opens the order, and keyboard users
                         and "open in new tab" work. The click also reaches the row, which selects it. */}
-                    <Link to={orderPath(order.id)} className="text-blue-700 hover:underline dark:text-blue-400">
-                      {order.id}
-                    </Link>
+                    <Copyable value={String(order.id)} label="order number">
+                      <Link to={orderPath(order.id)} className="text-blue-700 hover:underline dark:text-blue-400">
+                        {order.id}
+                      </Link>
+                    </Copyable>
                   </td>
-                  {/* The page's text can't be selected (see OrdersPage), except the customer's name. */}
-                  <td className={cn(td, 'select-text')}>{order.customer}</td>
+                  <td className={td}>
+                    <Copyable value={order.customer} label="customer">
+                      {/* The page's text can't be selected (see OrdersPage), except the customer's name. */}
+                      <span className="select-text">{order.customer}</span>
+                    </Copyable>
+                  </td>
                   <td className={td}>
                     <OrderStatusBadge status={order.status} />
                   </td>
-                  <td className={cn(td, 'text-gray-600 dark:text-gray-400')}>{formatDate(order.placedAt)}</td>
+                  <td className={cn(td, 'text-gray-600 dark:text-gray-400')}>
+                    <Copyable value={formatDate(order.placedAt)} label="date placed">
+                      {formatDate(order.placedAt)}
+                    </Copyable>
+                  </td>
                   <td className={cn(td, 'text-right tabular-nums')}>{order.lineCount}</td>
                   <td className={cn(td, 'text-right font-medium tabular-nums')}>{formatMoney(order.total)}</td>
                 </tr>

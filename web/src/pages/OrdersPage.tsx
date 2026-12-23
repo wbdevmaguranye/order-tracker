@@ -1,36 +1,52 @@
 import { useSearchParams } from 'react-router';
 import { ORDER_STATUSES, type OrderStatus } from '../api/types';
+import { DateRangeFilter } from '../components/DateRangeFilter';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { OrdersTable } from '../components/OrdersTable';
 import { Pagination } from '../components/Pagination';
+import { SearchBox } from '../components/SearchBox';
 import { useOrders } from '../hooks/useOrders';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
 
-// Only accept a status the app knows about; anything else in the URL means "all".
+// Only accept values the app understands; anything else in the URL means no filter.
 const parseStatus = (value: string | null): OrderStatus | undefined =>
   ORDER_STATUSES.find(s => s === value);
+const parseDate = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
+
+type Filter = 'status' | 'search' | 'from' | 'to';
 
 export function OrdersPage() {
-  // The filter and page live in the URL, so refresh, back and shared links keep them.
+  // The filters and page live in the URL, so refresh, back and shared links keep them.
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const status = parseStatus(searchParams.get('status'));
+  const search = searchParams.get('search')?.trim() ?? undefined;
+  const from = parseDate(searchParams.get('from'));
+  const to = parseDate(searchParams.get('to'));
+  const filtered = Boolean(status || search || from || to);
 
-  const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, status });
+  const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, status, search, from, to });
 
   const selectedOrderId = useUiStore(s => s.selectedOrderId);
   const selectOrder = useUiStore(s => s.selectOrder);
 
-  const setStatus = (next?: OrderStatus) =>
+  // Sets or removes filters in the URL. A new filter starts at page 1.
+  // `replace` swaps the history entry instead of adding one: searching as you type would otherwise
+  // fill the back button with half-typed searches.
+  const setFilters = (values: Partial<Record<Filter, string | undefined>>, options?: { replace?: boolean }) =>
     setSearchParams(prev => {
       const params = new URLSearchParams(prev);
-      if (next) params.set('status', next);
-      else params.delete('status');
-      params.delete('page'); // a new filter starts at page 1
+      for (const [name, value] of Object.entries(values)) {
+        if (value) params.set(name, value);
+        else params.delete(name);
+      }
+      params.delete('page');
       return params;
-    });
+    }, options);
+
+  const clearFilters = () => setFilters({ status: undefined, search: undefined, from: undefined, to: undefined });
 
   const setPage = (next: number) =>
     setSearchParams(prev => {
@@ -49,25 +65,48 @@ export function OrdersPage() {
         <div>
           <h1 className="text-2xl font-semibold">Orders</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {data ? `${data.totalCount.toLocaleString('en-GB')} orders` : '\u00a0'}
+            {data
+              ? `${data.totalCount.toLocaleString('en-GB')} ${data.totalCount === 1 ? 'order' : 'orders'}`
+              : '\u00a0'}
           </p>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-          Status
-          <select
-            value={status ?? ''}
-            onChange={e => setStatus(parseStatus(e.target.value))}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-          >
-            <option value="">All</option>
-            {ORDER_STATUSES.map(s => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBox
+            label="Search by order number or customer"
+            placeholder="Order number or customer"
+            value={search ?? ''}
+            onSearch={next => setFilters({ search: next }, { replace: true })}
+          />
+
+          <DateRangeFilter label="Placed" from={from} to={to} onChange={(f, t) => setFilters({ from: f, to: t })} />
+
+          <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            Status
+            <select
+              value={status ?? ''}
+              onChange={e => setFilters({ status: parseStatus(e.target.value) })}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              <option value="">All</option>
+              {ORDER_STATUSES.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {filtered && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </header>
 
       {error ? (
@@ -75,7 +114,7 @@ export function OrdersPage() {
       ) : (
         <OrdersTable
           // A new page or filter remounts the table, so it starts scrolled to the top.
-          key={`${status ?? 'all'}:${page}`}
+          key={[status, search, from, to, page].join(':')}
           orders={data?.items}
           loading={loading && !data}
           busy={loading && !!data}

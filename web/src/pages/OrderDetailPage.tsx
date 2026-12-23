@@ -40,7 +40,7 @@ export function OrderDetailPage() {
       <BackLink />
 
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Order #{order.id}</h1>
+        <h1 className="text-2xl font-semibold">Order {order.id}</h1>
         <OrderStatusBadge status={order.status} />
       </header>
 
