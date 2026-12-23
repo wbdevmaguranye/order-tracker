@@ -1,5 +1,5 @@
 import { http } from './http';
-import type { CustomerOption, CustomerRow, CustomerTotals, OrderStatus, PagedResult } from './types';
+import type { Customer, CustomerDetails, CustomerOption, CustomerRow, CustomerTotals, OrderStatus, PagedResult } from './types';
 
 // The customer list's filters: which customers, and which of their orders the figures count (status,
 // from, to: as on the order list). With an order filter on, only customers with a matching order are
@@ -42,5 +42,14 @@ export async function findCustomers(params: { search?: string; ids?: number[] })
   const { data } = await http.get<CustomerOption[]>('/customers/lookup', {
     params: { search: params.search ?? undefined, ids: params.ids },
   });
+  return data;
+}
+
+// A new customer, or new details for one (with `id`): the customer as saved. Refused (409) if another
+// customer has the name.
+export async function saveCustomer(details: CustomerDetails, id?: number) {
+  const { data } = id === undefined
+    ? await http.post<Customer>('/customers', details)
+    : await http.put<Customer>(`/customers/${id}`, details);
   return data;
 }

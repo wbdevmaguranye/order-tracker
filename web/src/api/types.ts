@@ -161,6 +161,18 @@ export interface CustomerOption {
   name: string;
 }
 
+// A customer's own details: what the customer form sends. Only the name is needed.
+export interface CustomerDetails {
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+// A customer as saved.
+export interface Customer extends CustomerDetails {
+  id: number;
+}
+
 // Totals over every order that matches the filters, not just one page.
 export interface OrderTotals {
   orders: number;
@@ -197,6 +209,9 @@ export interface ProductOption {
   name: string;
   price: number;   // today's
 }
+
+// A product's own details: what the product form sends. The API keeps the SKU in capitals.
+export type ProductDetails = Omit<ProductOption, 'id'>;
 
 // A row of the product list: the product, and its sales in the orders the filters count.
 export interface ProductRow {

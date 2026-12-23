@@ -1,5 +1,5 @@
 import { http } from './http';
-import type { OrderStatus, PagedResult, ProductOption, ProductRow, ProductTotals } from './types';
+import type { OrderStatus, PagedResult, ProductDetails, ProductOption, ProductRow, ProductTotals } from './types';
 
 // The product list's filters: which products, and which orders their sales figures count (status, from,
 // to: as on the order list). With an order filter on, only products sold in a matching order are listed;
@@ -42,5 +42,14 @@ export async function findProducts(params: { search?: string; ids?: number[] }) 
   const { data } = await http.get<ProductOption[]>('/products/lookup', {
     params: { search: params.search || undefined, ids: params.ids },
   });
+  return data;
+}
+
+// A new product, or new details for one (with `id`): the product as saved. Refused (409) if another
+// product has the SKU. A new price is for orders from now on: lines already on orders keep theirs.
+export async function saveProduct(details: ProductDetails, id?: number) {
+  const { data } = id === undefined
+    ? await http.post<ProductOption>('/products', details)
+    : await http.put<ProductOption>(`/products/${id}`, details);
   return data;
 }

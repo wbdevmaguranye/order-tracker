@@ -6,11 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Order Tracker</title>
     <script>
-      document.documentElement.classList.toggle(
-        'dark',
-        localStorage.theme === 'dark' ??
-          (!('theme' in localStorage) && matchMedia('(prefers-color-scheme: dark)').matches),
-      );
+      // Dark unless light was chosen with the switch (which keeps the choice in localStorage.theme).
+      document.documentElement.classList.toggle('dark', localStorage.theme !== 'light');
     </script>
   </head>
   <body>

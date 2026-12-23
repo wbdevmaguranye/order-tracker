@@ -36,6 +36,18 @@ export function CustomersTable({ customers, selectedId, ordersPath, ...rest }: C
         ),
     },
     {
+      header: 'Phone',
+      className: `whitespace-nowrap ${quiet}`,
+      cell: c =>
+        c.phone ? (
+          <Copyable value={c.phone} label="phone number">
+            {c.phone}
+          </Copyable>
+        ) : (
+          '–'
+        ),
+    },
+    {
       header: 'Orders',
       align: 'right',
       cell: c =>
