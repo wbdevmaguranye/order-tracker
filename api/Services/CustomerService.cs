@@ -1,11 +1,82 @@
 using Api.Data;
 using Api.Dtos;
+using Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services;
 
 public class CustomerService(AppDbContext db)
 {
+    // The customer list, by name, each customer with their orders the filter counts.
+    public async Task<PagedResult<CustomerListDto>> GetPageAsync(int page, int pageSize, CustomerFilter filter)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var customers = Customers(filter);
+
+        var total = await customers.CountAsync();                // round trip 1: how many in total
+
+        var pageCustomers = await customers                      // round trip 2: this page's customers
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Id)                                   // tie-breaker: a stable order across pages
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        // Round trips 3 and 4: just those customers' orders, and the lines of those orders, each added up
+        // in one pass, a group a customer. Orders are counted from the orders themselves, so an order with
+        // no lines still counts, as on the order list. (Two queries: SQL Server can't add up the lines of
+        // each order inside a count of orders.)
+        var ids = pageCustomers.Select(c => c.Id).ToArray();
+        var orders = Orders(filter).Where(o => ids.Contains(o.CustomerId));
+
+        var orderFigures = await orders
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { CustomerId = g.Key, Orders = g.Count(), LastOrderedAt = g.Max(o => o.PlacedAt) })
+            .ToDictionaryAsync(g => g.CustomerId);
+
+        var lineFigures = await orders
+            .SelectMany(o => o.Lines, (o, l) => new { o.CustomerId, l.Quantity, l.UnitPrice })
+            .GroupBy(x => x.CustomerId)
+            .Select(g => new
+            {
+                CustomerId = g.Key,
+                Units = g.Sum(x => x.Quantity),
+                Revenue = g.Sum(x => x.Quantity * x.UnitPrice),
+            })
+            .ToDictionaryAsync(g => g.CustomerId);
+
+        // A customer with no orders the filter counts has no group: zeros, and no date.
+        var rows = pageCustomers
+            .Select(c =>
+            {
+                orderFigures.TryGetValue(c.Id, out var o);
+                lineFigures.TryGetValue(c.Id, out var l);
+                return new CustomerListDto(
+                    c.Id, c.Name, c.Email, c.Phone,
+                    o?.Orders ?? 0, l?.Units ?? 0, l?.Revenue ?? 0m, o?.LastOrderedAt);
+            })
+            .ToList();
+
+        return new PagedResult<CustomerListDto>(rows, page, pageSize, total);
+    }
+
+    // Totals over every customer that matches the filter, not just one page.
+    public async Task<CustomerTotalsDto> GetTotalsAsync(CustomerFilter filter)
+    {
+        var orders = Orders(filter);
+        if (filter.CustomerIds is { Length: > 0 } customerIds)
+            orders = orders.Where(o => customerIds.Contains(o.CustomerId));
+        var lines = orders.SelectMany(o => o.Lines);
+
+        return new CustomerTotalsDto(
+            Customers: await Customers(filter).CountAsync(),
+            Orders: await orders.CountAsync(),
+            Units: await lines.SumAsync(l => l.Quantity),                       // 0 when nothing matches
+            Revenue: await lines.SumAsync(l => l.Quantity * l.UnitPrice));
+    }
+
     // Customers for a pick list, by name: those whose name contains `search` (all of them with no search),
     // or, with `ids`, those customers, to put names to ids a page already has (say from its URL).
     public Task<List<CustomerOptionDto>> FindAsync(string? search, int[]? ids, int limit)
@@ -29,4 +100,18 @@ public class CustomerService(AppDbContext db)
             .Select(c => new CustomerOptionDto(c.Id, c.Name))
             .ToListAsync();
     }
+
+    // The customers the filter lists.
+    private IQueryable<Customer> Customers(CustomerFilter filter)
+    {
+        var customers = db.Customers.AsNoTracking();
+        if (filter.CustomerIds is { Length: > 0 } customerIds)
+            customers = customers.Where(c => customerIds.Contains(c.Id));
+        return customers;
+    }
+
+    // The orders the filter's order filters count: the order list's own (OrderService.Filter), so the
+    // lists agree.
+    private IQueryable<Order> Orders(CustomerFilter filter) =>
+        OrderService.Filter(db.Orders.AsNoTracking(), filter.ToOrderFilter());
 }

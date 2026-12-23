@@ -54,7 +54,16 @@ app.MapGet("/orders/totals", (OrderService service, [AsParameters] OrderFilter f
 app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 20) =>
     service.LookupAsync(search, limit));
 
-app.MapGet("/customers", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
+// The customer list, each customer with their orders. Filters: customer, and status, from, to for which
+// orders the figures count: see CustomerFilter.
+app.MapGet("/customers", (CustomerService service, [AsParameters] CustomerFilter filter, int page = 1, int pageSize = 20) =>
+    service.GetPageAsync(page, pageSize, filter));
+
+app.MapGet("/customers/totals", (CustomerService service, [AsParameters] CustomerFilter filter) =>
+    service.GetTotalsAsync(filter));
+
+// Pick list choices: customers whose name contains `search` (or by ids).
+app.MapGet("/customers/lookup", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
 
 // The product list, each product with its sales. Filters: product, and status, from, to for which

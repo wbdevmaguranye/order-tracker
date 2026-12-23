@@ -78,6 +78,26 @@ public record ProductListDto(
 // Totals over every product that matches the filters. Orders: orders with any of those products.
 public record ProductTotalsDto(int Products, int Orders, int Units, decimal Revenue);
 
+// The customer list's filters: which customers (?customer=1&customer=4), and which of their orders the
+// figures count (status, from, to: as on the order list). The order filters narrow the figures, not the
+// list: a customer with no matching orders is still listed, with zeros.
+public record CustomerFilter(
+    [FromQuery(Name = "customer")] int[]? CustomerIds,
+    [FromQuery(Name = "status")] OrderStatus[]? Statuses,
+    DateOnly? From,
+    DateOnly? To)
+{
+    public OrderFilter ToOrderFilter() => new(Statuses, null, null, From, To);
+}
+
+// A row of the customer list: the customer, and their orders the filter counts.
+public record CustomerListDto(
+    int Id, string Name, string? Email, string? Phone,
+    int Orders, int Units, decimal Revenue, DateTime? LastOrderedAt);
+
+// Totals over every customer that matches the filters.
+public record CustomerTotalsDto(int Customers, int Orders, int Units, decimal Revenue);
+
 public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);

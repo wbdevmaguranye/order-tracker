@@ -86,6 +86,26 @@ export interface ProductRow {
   lastOrderedAt: string | null;  // null: no order the filters count
 }
 
+// A row of the customer list: the customer, and their orders the filters count.
+export interface CustomerRow {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  orders: number;
+  units: number;                 // quantities added up
+  revenue: number;
+  lastOrderedAt: string | null;  // null: no order the filters count
+}
+
+// Totals over every customer that matches the filters.
+export interface CustomerTotals {
+  customers: number;
+  orders: number;
+  units: number;
+  revenue: number;
+}
+
 // Totals over every product that matches the filters. orders: orders with any of those products.
 export interface ProductTotals {
   products: number;
