@@ -12,7 +12,7 @@ interface OrderTotalsBarProps {
 const count = (n: number) => n.toLocaleString('en-GB');
 
 // The totals of every order that matches the filters (all pages, not just this one), each with a copy
-// button. Shown as the orders table's footer, right under the rows it adds up.
+// button. A bar of its own, styled like the table's header row.
 export function OrderTotalsBar({ totals, filtered, busy = false }: OrderTotalsBarProps) {
   const items = [
     { label: 'Orders', value: totals && count(totals.orders) },
@@ -22,7 +22,7 @@ export function OrderTotalsBar({ totals, filtered, busy = false }: OrderTotalsBa
   ];
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-gray-50 px-4 py-2.5 text-sm shadow-[inset_0_1px_0_var(--grid)] dark:bg-gray-800">
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm dark:border-gray-800 dark:bg-gray-800">
       <p className="text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
         {filtered ? 'Totals for the filtered orders' : 'Totals for all orders'}
       </p>

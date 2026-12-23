@@ -128,16 +128,20 @@ export function OrdersPage() {
           onSelect={selectOrder}
           // Numbered from the page the rows belong to: with 20 rows a page, page 2 starts at 21.
           firstRowNumber={data ? (data.page - 1) * data.pageSize + 1 : 1}
-          // Totals of every matching order, right under the rows they add up and above the pagination.
-          footer={<OrderTotalsBar totals={totals.data} filtered={filtered} busy={totals.loading} />}
           // No flex-1: the table is as tall as its rows, and only fills the room when it has more.
           className="min-h-0"
         />
       )}
 
-      {data && data.totalPages > 1 && (
-        <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />
-      )}
+      {/* Always at the bottom of the screen (mt-auto takes up any spare height above it), so the totals
+          and pagination stay in one place however few rows a filter leaves. The pagination shows even
+          for a single page ("Page 1 of 1"), so the totals don't drop into its space. */}
+      <div className="mt-auto flex flex-col gap-4">
+        <OrderTotalsBar totals={totals.data} filtered={filtered} busy={totals.loading} />
+        {data && (
+          <Pagination page={data.page} totalPages={Math.max(data.totalPages, 1)} onPageChange={setPage} />
+        )}
+      </div>
     </div>
   );
 }

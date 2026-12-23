@@ -14,7 +14,6 @@ interface OrdersTableProps {
   selectedId?: number | null;      // the highlighted row
   onSelect?: (id: number) => void; // a row was clicked once
   firstRowNumber?: number;         // the # of the first row: numbering carries on across pages
-  footer?: ReactNode;              // under the rows, outside the scrolling: the totals
   className?: string;
 }
 
@@ -22,8 +21,8 @@ const columnCount = 7;
 
 // The table's colours, each with its light and dark value, kept together so they are easy to adjust.
 const colors = {
-  // Grid lines between rows and columns, and above the footer: --grid, a see-through grey so the lines
-  // look the same on white and on shaded rows.
+  // Grid lines between rows and columns: --grid, a see-through grey so the lines look the same on
+  // white and on shaded rows.
   grid: '[--grid:color-mix(in_oklab,var(--color-gray-200)_70%,transparent)] dark:[--grid:color-mix(in_oklab,var(--color-gray-700)_45%,transparent)]',
   // Every other row is shaded; the row under the pointer a little more.
   row: 'even:bg-gray-50 hover:bg-gray-100 dark:even:bg-gray-800/40 dark:hover:bg-gray-800/80',
@@ -66,14 +65,13 @@ export function OrdersTable({
   selectedId = null,
   onSelect,
   firstRowNumber = 1,
-  footer,
   className,
 }: OrdersTableProps) {
   const navigate = useNavigate();
 
   return (
-    // The card is as tall as its rows, up to the room it is given; past that the rows scroll and the
-    // header and footer stay put. So a short result has no empty space under its last row.
+    // The card is as tall as its rows, up to the room it is given; past that the rows scroll under the
+    // sticky header. So a short result has no empty space under its last row.
     <div
       className={cn(
         'flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900',
@@ -158,8 +156,6 @@ export function OrdersTable({
           </tbody>
         </table>
       </div>
-
-      {footer}
     </div>
   );
 }
