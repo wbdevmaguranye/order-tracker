@@ -12,3 +12,7 @@ public record AddressSearchDto(string Postcode, List<AddressOptionDto> Addresses
 // What became of a search. NotSetUp: there's no OS Places key. Refused: OS turned the key down. Busy: too
 // many searches this minute. Failed: OS didn't answer, or answered with an error.
 public enum AddressSearchResult { Found, NotSetUp, Refused, Busy, Failed }
+
+// The town and country a postcode is in, to fill in an address. Town: null when it can't be told from the
+// postcode, and then Note says so, for the page to show.
+public record PostcodePlaceDto(string Postcode, string? Town, string Country, string? Note);

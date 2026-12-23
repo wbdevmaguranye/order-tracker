@@ -104,18 +104,11 @@ public partial class AddressSearchService(HttpClient http, IOptions<OsPlacesOpti
             Line2: line2,
             City: Tidy(a.PostTown, place: true) ?? "",
             Postcode: postcode,
-            Country: CountryOf(postcode));
+            Country: UkPostcode.CountryOf(postcode));
         // Street by street, then by number, building and flat, numbers in number order (2 before 10).
         var sortKey = string.Join('\u0001', a.ThoroughfareName, a.BuildingNumber, a.BuildingName, a.SubBuildingName, a.OrganisationName);
         return (option, sortKey);
     }
-
-    // Royal Mail's addresses cover the Channel Islands and the Isle of Man too, which aren't in the UK.
-    private static string CountryOf(string postcode) =>
-        postcode.StartsWith("JE") ? "Jersey"
-        : postcode.StartsWith("GY") ? "Guernsey"
-        : postcode.StartsWith("IM") ? "Isle of Man"
-        : "United Kingdom";
 
     private static string? Join(string separator, params string?[] parts)
     {
@@ -225,6 +218,16 @@ public static partial class UkPostcode
         var squashed = string.Concat((text ?? "").Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
         return Shape().IsMatch(squashed) ? $"{squashed[..^3]} {squashed[^3..]}" : null;
     }
+
+    // UK postcodes cover the Channel Islands and the Isle of Man too, which aren't in the UK.
+    public static string CountryOf(string postcode) =>
+        postcode.StartsWith("JE") ? "Jersey"
+        : postcode.StartsWith("GY") ? "Guernsey"
+        : postcode.StartsWith("IM") ? "Isle of Man"
+        : "United Kingdom";
+
+    // The postcode's area, its letters before the first digit: "LS" in LS1 4AP, "W" in W1A 1AA.
+    public static string AreaOf(string postcode) => new([.. postcode.TakeWhile(char.IsLetter)]);
 
     [GeneratedRegex("^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$")]
     private static partial Regex Shape();

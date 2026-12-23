@@ -72,6 +72,15 @@ export interface AddressSearch {
   totalCount: number;
 }
 
+// The town and country a postcode is in (postcodes.io's data, through the API), to fill in an address.
+// town: null when it can't be told from the postcode, and then note says so.
+export interface PostcodePlace {
+  postcode: string;
+  town: string | null;
+  country: string;
+  note: string | null;
+}
+
 // Who delivers an order, and their tracking number. Both blank: none.
 export interface TrackingInput {
   carrier: string;

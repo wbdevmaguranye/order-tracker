@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +32,15 @@ builder.Services.AddHttpClient<AddressSearchService>((services, client) =>
     client.Timeout = TimeSpan.FromSeconds(10);
     if (!string.IsNullOrWhiteSpace(options.Key)) client.DefaultRequestHeaders.Add("key", options.Key);
 });
+
+// Postcode lookup (postcodes.io: free, no key), to fill in an address's town from its postcode. Without
+// HttpClient's own logging, which would write each customer's postcode to the log (it's in the URL).
+builder.Services.Configure<PostcodesIoOptions>(builder.Configuration.GetSection(PostcodesIoOptions.Section));
+builder.Services.AddHttpClient<PostcodeService>((services, client) =>
+{
+    client.BaseAddress = services.GetRequiredService<IOptions<PostcodesIoOptions>>().Value.BaseUrl;
+    client.Timeout = TimeSpan.FromSeconds(5);   // it's a help while typing: past this, the town's typed
+}).RemoveAllLoggers();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -209,6 +219,24 @@ app.MapGet("/addresses", async (string? postcode, AddressSearchService service, 
         AddressSearchResult.Refused => Results.Json("Ordnance Survey turned the address search down: check the OS Places API key.", statusCode: 502),
         AddressSearchResult.Busy => Results.Json("Too many address searches this minute: try again shortly, or type the address.", statusCode: 503),
         AddressSearchResult.Failed => Results.Json("Address search isn't answering just now: type the address instead.", statusCode: 502),
+        _ => throw new UnreachableException(),
+    };
+});
+
+// The town and country a UK postcode is in, from postcodes.io, to fill in a shipping address's town.
+// The postcode in any case and spacing: /postcodes/ls14ap.
+app.MapGet("/postcodes/{postcode}", async (string postcode, PostcodeService service, CancellationToken ct) =>
+{
+    if (UkPostcode.Normalise(postcode) is not { } normalised)
+        return Results.BadRequest("That isn't a whole UK postcode. One looks like LS1 4AP.");
+    var found = await service.LookUpAsync(normalised, ct);
+    return found.Result switch
+    {
+        PostcodeLookupResult.Found => Results.Ok(found.Place),
+        PostcodeLookupResult.NotFound => Results.Json($"{normalised} wasn't found: check it, or type the town if it's a new postcode.", statusCode: 404),
+        PostcodeLookupResult.Retired => Results.Json(
+            $"{normalised} stopped being used in {found.RetiredOn?.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}: check it.", statusCode: 404),
+        PostcodeLookupResult.Failed => Results.Json("The town couldn't be looked up just now: type it.", statusCode: 502),
         _ => throw new UnreachableException(),
     };
 });
