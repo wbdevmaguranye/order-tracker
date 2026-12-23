@@ -58,6 +58,26 @@ public record ItemTotalsDto(int LineItems, int Orders, int Units, decimal Value)
 // Choices for the product pick list.
 public record ProductOptionDto(int Id, string Sku, string Name);
 
+// The product list's filters: which products (?product=1&product=4), and which orders their sales figures
+// count (status, from, to: the same names and meaning as OrderFilter). The order filters narrow the
+// figures, not the list: a product with no matching sales is still listed, with zeros.
+public record ProductFilter(
+    [FromQuery(Name = "product")] int[]? ProductIds,
+    [FromQuery(Name = "status")] OrderStatus[]? Statuses,
+    DateOnly? From,
+    DateOnly? To)
+{
+    public OrderFilter ToOrderFilter() => new(Statuses, null, null, From, To);
+}
+
+// A row of the product list: the product, and its sales in the orders the filter counts.
+public record ProductListDto(
+    int Id, string Sku, string Name, decimal Price,
+    int Orders, int Units, decimal Revenue, DateTime? LastOrderedAt);
+
+// Totals over every product that matches the filters. Orders: orders with any of those products.
+public record ProductTotalsDto(int Products, int Orders, int Units, decimal Revenue);
+
 public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);

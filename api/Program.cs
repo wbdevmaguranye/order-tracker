@@ -57,7 +57,16 @@ app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 
 app.MapGet("/customers", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
 
-app.MapGet("/products", (ProductService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
+// The product list, each product with its sales. Filters: product, and status, from, to for which
+// orders the sales count: see ProductFilter.
+app.MapGet("/products", (ProductService service, [AsParameters] ProductFilter filter, int page = 1, int pageSize = 20) =>
+    service.GetPageAsync(page, pageSize, filter));
+
+app.MapGet("/products/totals", (ProductService service, [AsParameters] ProductFilter filter) =>
+    service.GetTotalsAsync(filter));
+
+// Pick list choices: products whose name or SKU contains `search` (or by ids).
+app.MapGet("/products/lookup", (ProductService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
 
 // The item list: one row per order line. The order list's filters, plus product: see ItemFilter.

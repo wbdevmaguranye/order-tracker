@@ -1,11 +1,53 @@
 using Api.Data;
 using Api.Dtos;
+using Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services;
 
 public class ProductService(AppDbContext db)
 {
+    // The product list, by SKU, each product with its sales in the orders the filter counts.
+    public async Task<PagedResult<ProductListDto>> GetPageAsync(int page, int pageSize, ProductFilter filter)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var products = Products(filter);
+        var sales = Sales(filter);
+
+        var total = await products.CountAsync();
+
+        // Four small subqueries a product, for one page of products: quick with the index on ProductId.
+        var rows = await products
+            .OrderBy(p => p.Sku)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(p => new ProductListDto(
+                p.Id, p.Sku, p.Name, p.Price,
+                sales.Where(s => s.ProductId == p.Id).Select(s => s.OrderId).Distinct().Count(),
+                sales.Where(s => s.ProductId == p.Id).Sum(s => s.Quantity),
+                sales.Where(s => s.ProductId == p.Id).Sum(s => s.Quantity * s.UnitPrice),
+                sales.Where(s => s.ProductId == p.Id).Max(s => (DateTime?)s.PlacedAt)))   // null: never ordered
+            .ToListAsync();
+
+        return new PagedResult<ProductListDto>(rows, page, pageSize, total);
+    }
+
+    // Totals over every product that matches the filter, not just one page.
+    public async Task<ProductTotalsDto> GetTotalsAsync(ProductFilter filter)
+    {
+        var sales = Sales(filter);
+        if (filter.ProductIds is { Length: > 0 } productIds)
+            sales = sales.Where(s => productIds.Contains(s.ProductId));
+
+        return new ProductTotalsDto(
+            Products: await Products(filter).CountAsync(),
+            Orders: await sales.Select(s => s.OrderId).Distinct().CountAsync(),
+            Units: await sales.SumAsync(s => s.Quantity),                       // 0 when nothing matches
+            Revenue: await sales.SumAsync(s => s.Quantity * s.UnitPrice));
+    }
+
     // Products for a pick list: those whose name or SKU contains `search` (all of them with no search),
     // or, with `ids`, those products, to put names to ids a page already has (say from its URL).
     public Task<List<ProductOptionDto>> FindAsync(string? search, int[]? ids, int limit)
@@ -28,5 +70,38 @@ public class ProductService(AppDbContext db)
             .Take(limit)
             .Select(p => new ProductOptionDto(p.Id, p.Sku, p.Name))
             .ToListAsync();
+    }
+
+    // The products the filter lists.
+    private IQueryable<Product> Products(ProductFilter filter)
+    {
+        var products = db.Products.AsNoTracking();
+        if (filter.ProductIds is { Length: > 0 } productIds)
+            products = products.Where(p => productIds.Contains(p.Id));
+        return products;
+    }
+
+    // Every order line the filter's order filters count, with what the figures need from its order.
+    // The order filters are the order list's own (OrderService.Filter), so the lists agree.
+    private IQueryable<Sale> Sales(ProductFilter filter) =>
+        OrderService.Filter(db.Orders.AsNoTracking(), filter.ToOrderFilter())
+            .SelectMany(o => o.Lines, (o, l) => new Sale
+            {
+                OrderId = o.Id,
+                PlacedAt = o.PlacedAt,
+                ProductId = l.ProductId,
+                Quantity = l.Quantity,
+                UnitPrice = l.UnitPrice,
+            });
+
+    // A class with settable members rather than a positional record: EF Core can only see through a
+    // projection built from member assignments.
+    private sealed class Sale
+    {
+        public int OrderId { get; init; }
+        public DateTime PlacedAt { get; init; }
+        public int ProductId { get; init; }
+        public int Quantity { get; init; }
+        public decimal UnitPrice { get; init; }
     }
 }
