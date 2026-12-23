@@ -87,12 +87,18 @@ public class ProductService(AppDbContext db)
             .ToListAsync();
     }
 
-    // The products the filter lists.
+    // The products the filter lists: with an order filter on, only those sold in a matching order (a
+    // list of mostly zeros would hide the few that were).
     private IQueryable<Product> Products(ProductFilter filter)
     {
         var products = db.Products.AsNoTracking();
         if (filter.ProductIds is { Length: > 0 } productIds)
             products = products.Where(p => productIds.Contains(p.Id));
+        if (filter.FiltersOrders)
+        {
+            var sales = Sales(filter);
+            products = products.Where(p => sales.Any(s => s.ProductId == p.Id));
+        }
         return products;
     }
 

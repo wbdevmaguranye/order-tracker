@@ -101,12 +101,18 @@ public class CustomerService(AppDbContext db)
             .ToListAsync();
     }
 
-    // The customers the filter lists.
+    // The customers the filter lists: with an order filter on, only those with a matching order (a list
+    // of mostly zeros would hide the few who have one).
     private IQueryable<Customer> Customers(CustomerFilter filter)
     {
         var customers = db.Customers.AsNoTracking();
         if (filter.CustomerIds is { Length: > 0 } customerIds)
             customers = customers.Where(c => customerIds.Contains(c.Id));
+        if (filter.FiltersOrders)
+        {
+            var orders = Orders(filter);
+            customers = customers.Where(c => orders.Any(o => o.CustomerId == c.Id));
+        }
         return customers;
     }
 

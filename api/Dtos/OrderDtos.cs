@@ -59,8 +59,8 @@ public record ItemTotalsDto(int LineItems, int Orders, int Units, decimal Value)
 public record ProductOptionDto(int Id, string Sku, string Name);
 
 // The product list's filters: which products (?product=1&product=4), and which orders their sales figures
-// count (status, from, to: the same names and meaning as OrderFilter). The order filters narrow the
-// figures, not the list: a product with no matching sales is still listed, with zeros.
+// count (status, from, to: the same names and meaning as OrderFilter). With any order filter on, only
+// products sold in a matching order are listed; with none, every product is, sold or not.
 public record ProductFilter(
     [FromQuery(Name = "product")] int[]? ProductIds,
     [FromQuery(Name = "status")] OrderStatus[]? Statuses,
@@ -68,6 +68,7 @@ public record ProductFilter(
     DateOnly? To)
 {
     public OrderFilter ToOrderFilter() => new(Statuses, null, null, From, To);
+    public bool FiltersOrders => Statuses is { Length: > 0 } || From is not null || To is not null;
 }
 
 // A row of the product list: the product, and its sales in the orders the filter counts.
@@ -79,8 +80,8 @@ public record ProductListDto(
 public record ProductTotalsDto(int Products, int Orders, int Units, decimal Revenue);
 
 // The customer list's filters: which customers (?customer=1&customer=4), and which of their orders the
-// figures count (status, from, to: as on the order list). The order filters narrow the figures, not the
-// list: a customer with no matching orders is still listed, with zeros.
+// figures count (status, from, to: as on the order list). With any order filter on, only customers with
+// a matching order are listed; with none, every customer is, ordered or not.
 public record CustomerFilter(
     [FromQuery(Name = "customer")] int[]? CustomerIds,
     [FromQuery(Name = "status")] OrderStatus[]? Statuses,
@@ -88,6 +89,7 @@ public record CustomerFilter(
     DateOnly? To)
 {
     public OrderFilter ToOrderFilter() => new(Statuses, null, null, From, To);
+    public bool FiltersOrders => Statuses is { Length: > 0 } || From is not null || To is not null;
 }
 
 // A row of the customer list: the customer, and their orders the filter counts.
