@@ -16,7 +16,7 @@ GET {{Api_HostAddress}}/orders/{{id}}
 PATCH {{Api_HostAddress}}/orders/{{id}}/status
 Content-Type: application/json
 
-{ "status": "Delivered" }
+{ "from": "Shipped", "to": "Delivered", "note": "Signed for at reception" }
 
 ###
 
@@ -36,5 +36,14 @@ GET {{Api_HostAddress}}/experiments
 ###
 
 GET {{Api_HostAddress}}/orders
+
+###
+
+POST {{Api_HostAddress}}/orders
+Content-Type: application/json
+
+{
+  //PlaceOrderRequest
+}
 
 ###
