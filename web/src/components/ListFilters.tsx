@@ -60,7 +60,6 @@ interface OrderFilterFieldsProps {
 // customer, date placed and status.
 export function OrderFilterFields({ filter, setFilters }: OrderFilterFieldsProps) {
   const { statuses, orderIds, customerIds, from, to } = filter;
-  const customers = useLabels(customerIds, loadCustomerNames);
 
   return (
     <>
@@ -77,24 +76,38 @@ export function OrderFilterFields({ filter, setFilters }: OrderFilterFieldsProps
         />
       </FilterField>
 
-      <FilterField label="Customer">
-        <STSearchSelect
-          label="Customers"
-          placeholder="All"
-          className="w-56"
-          selected={customers.options()}
-          loadOptions={loadCustomerOptions}
-          onChange={next => {
-            customers.learn(next);
-            setFilters({ customer: values(next) });
-          }}
-        />
-      </FilterField>
+      <CustomerFilterField customerIds={customerIds} setFilters={setFilters} />
 
       <DateRangeFilter label="Placed" from={from} to={to} onChange={(f, t) => setFilters({ from: f, to: t })} />
 
       <StatusFilterField statuses={statuses} setFilters={setFilters} />
     </>
+  );
+}
+
+// Customers, by name: on the order and item lists, and the customer list.
+export function CustomerFilterField({
+  customerIds,
+  setFilters,
+}: {
+  customerIds: number[];
+  setFilters: (values: FilterValues) => void;
+}) {
+  const customers = useLabels(customerIds, loadCustomerNames);
+  return (
+    <FilterField label="Customer">
+      <STSearchSelect
+        label="Customers"
+        placeholder="All"
+        className="w-56"
+        selected={customers.options()}
+        loadOptions={loadCustomerOptions}
+        onChange={next => {
+          customers.learn(next);
+          setFilters({ customer: values(next) });
+        }}
+      />
+    </FilterField>
   );
 }
 

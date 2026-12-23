@@ -13,9 +13,11 @@ interface UiState {
   selectedItemId: number | null;
   selectItem: (id: number | null) => void;
 
-  // And for the product list.
+  // And for the product and customer lists.
   selectedProductId: number | null;
   selectProduct: (id: number | null) => void;
+  selectedCustomerId: number | null;
+  selectCustomer: (id: number | null) => void;
 }
 
 export const useUiStore = create<UiState>(set => ({
@@ -30,4 +32,7 @@ export const useUiStore = create<UiState>(set => ({
 
   selectedProductId: null,
   selectProduct: id => set({ selectedProductId: id }),
+
+  selectedCustomerId: null,
+  selectCustomer: id => set({ selectedCustomerId: id }),
 }));
