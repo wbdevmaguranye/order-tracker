@@ -111,6 +111,7 @@ public class OrderService(AppDbContext db)
             .Where(o => o.Id == id)
             .Select(o => new OrderDetailDto(
                 o.Id, o.CustomerId, o.Customer.Name, o.Status, o.PlacedAt, o.Note,
+                o.ShippingAddress, o.Carrier, o.TrackingNumber,
                 o.Lines
                     .OrderBy(l => l.Id)              // as they were entered
                     .Select(l => new OrderLineDto(l.ProductId, l.Product.Name, l.Product.Sku, l.Quantity, l.UnitPrice))
@@ -144,16 +145,54 @@ public class OrderService(AppDbContext db)
         });
         order.Status = request.To;
 
+        // Shipping can bring the carrier and tracking number (checked by UpdateStatusRequest.ValidateTracking).
+        // Given, they replace any from picking; left out, those stay.
+        if (request.To == OrderStatus.Shipped)
+        {
+            order.Carrier = Input.Clean(request.Carrier) ?? order.Carrier;
+            order.TrackingNumber = Input.Clean(request.TrackingNumber) ?? order.TrackingNumber;
+        }
+
+        return await SaveAsync() ? StatusChangeResult.Changed : StatusChangeResult.Moved;
+    }
+
+    // Where the order goes, while OrderStatusRules allow it (until it ships).
+    public async Task<OrderEditResult> SetShippingAddressAsync(int id, Address address)
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order is null) return OrderEditResult.NotFound;
+        if (!OrderStatusRules.CanEditAddress(order.Status)) return OrderEditResult.NotAllowed;
+
+        order.ShippingAddress = address;
+        return await SaveAsync() ? OrderEditResult.Changed : OrderEditResult.Moved;
+    }
+
+    // Who delivers the order and their tracking number, while OrderStatusRules allow it. Blank clears them.
+    public async Task<OrderEditResult> SetTrackingAsync(int id, TrackingRequest request)
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order is null) return OrderEditResult.NotFound;
+        if (!OrderStatusRules.CanEditTracking(order.Status)) return OrderEditResult.NotAllowed;
+
+        order.Carrier = Input.Clean(request.Carrier);
+        order.TrackingNumber = Input.Clean(request.TrackingNumber);
+        return await SaveAsync() ? OrderEditResult.Changed : OrderEditResult.Moved;
+    }
+
+    // Saves the changes to a tracked order. False: its status changed between our read and this save
+    // (Status is a concurrency token, so the UPDATE matched no row), and nothing was saved.
+    private async Task<bool> SaveAsync()
+    {
         try
         {
-            await db.SaveChangesAsync();             // the UPDATE and the history row, in one transaction
+            await db.SaveChangesAsync();             // the UPDATE and any history row, in one transaction
+            return true;
         }
-        catch (DbUpdateConcurrencyException)         // changed by someone else between our read and save
+        catch (DbUpdateConcurrencyException)
         {
             db.ChangeTracker.Clear();                // drop the failed change, or the next save would retry it
-            return StatusChangeResult.Moved;
+            return false;
         }
-        return StatusChangeResult.Changed;
     }
 
     // The same change for many orders, one by one through ChangeStatusAsync: each is checked against the
@@ -187,6 +226,7 @@ public class OrderService(AppDbContext db)
             CustomerId = request.CustomerId,
             Status = OrderStatus.New,
             PlacedAt = DateTime.UtcNow,
+            ShippingAddress = request.ShippingAddress?.ToAddress(),   // checked by the endpoint
             Lines = request.Lines.Select(l => new OrderLine
             {
                 ProductId = l.ProductId,

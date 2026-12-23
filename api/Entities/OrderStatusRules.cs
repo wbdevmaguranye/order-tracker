@@ -17,4 +17,12 @@ public static class OrderStatusRules
     public static IReadOnlyList<OrderStatus> NextFrom(OrderStatus status) => next[status];
 
     public static bool CanChange(OrderStatus from, OrderStatus to) => next[from].Contains(to);
+
+    // The shipping address can change until the order ships: after that, it's where the order went.
+    public static bool CanEditAddress(OrderStatus status) => status is OrderStatus.New or OrderStatus.Picking;
+
+    // The carrier and tracking number can be given from picking on (a label is often printed while
+    // packing), and corrected after shipping; not on a new or cancelled order.
+    public static bool CanEditTracking(OrderStatus status) =>
+        status is OrderStatus.Picking or OrderStatus.Shipped or OrderStatus.Delivered;
 }

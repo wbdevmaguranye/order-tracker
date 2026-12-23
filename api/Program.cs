@@ -97,18 +97,48 @@ app.MapGet("/orders/items/totals", (OrderItemService service, [AsParameters] Ite
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());
 
-// A status change, checked against OrderStatusRules and recorded in the order's history. Answers with
-// the order as it is now, so the page needn't fetch it again.
+// A status change, checked against OrderStatusRules and recorded in the order's history; marking it as
+// shipped can bring the carrier and tracking number. Answers with the order as it is now, so the page
+// needn't fetch it again.
 app.MapPatch("/orders/{id}/status", async (int id, UpdateStatusRequest request, OrderService service) =>
-    await service.ChangeStatusAsync(id, request) switch
-    {
-        StatusChangeResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
-        StatusChangeResult.NotFound => Results.NotFound(),
-        StatusChangeResult.Moved => Results.Conflict($"This order is no longer {request.From}: someone changed it after you opened it."),
-        StatusChangeResult.NotAllowed => Results.BadRequest($"An order can't go from {request.From} to {request.To}."),
-        StatusChangeResult.NoteTooLong => Results.BadRequest($"A note can be up to {OrderStatusChange.NoteMaxLength} characters."),
-        _ => throw new UnreachableException(),
-    });
+    request.ValidateTracking() is { } problem
+        ? Results.BadRequest(problem)
+        : await service.ChangeStatusAsync(id, request) switch
+        {
+            StatusChangeResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
+            StatusChangeResult.NotFound => Results.NotFound(),
+            StatusChangeResult.Moved => Results.Conflict($"This order is no longer {request.From}: someone changed it after you opened it."),
+            StatusChangeResult.NotAllowed => Results.BadRequest($"An order can't go from {request.From} to {request.To}."),
+            StatusChangeResult.NoteTooLong => Results.BadRequest($"A note can be up to {OrderStatusChange.NoteMaxLength} characters."),
+            _ => throw new UnreachableException(),
+        });
+
+// Where the order goes: until it ships (OrderStatusRules.CanEditAddress). Answers with the order.
+app.MapPut("/orders/{id}/shipping-address", async (int id, AddressRequest request, OrderService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : await service.SetShippingAddressAsync(id, request.ToAddress()) switch
+        {
+            OrderEditResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
+            OrderEditResult.NotFound => Results.NotFound(),
+            OrderEditResult.NotAllowed => Results.Conflict("The address can't change any more: this order has shipped or been cancelled."),
+            OrderEditResult.Moved => Results.Conflict("Someone changed this order's status while you were editing: look at it again."),
+            _ => throw new UnreachableException(),
+        });
+
+// Who delivers the order and their tracking number: from picking on (OrderStatusRules.CanEditTracking).
+// Both blank clears them. Answers with the order.
+app.MapPut("/orders/{id}/tracking", async (int id, TrackingRequest request, OrderService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : await service.SetTrackingAsync(id, request) switch
+        {
+            OrderEditResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
+            OrderEditResult.NotFound => Results.NotFound(),
+            OrderEditResult.NotAllowed => Results.Conflict("Tracking can be added once picking starts, and not to a cancelled order."),
+            OrderEditResult.Moved => Results.Conflict("Someone changed this order's status while you were editing: look at it again."),
+            _ => throw new UnreachableException(),
+        });
 
 // The same status change for many orders: the order list's bulk change. Orders that can't change are
 // skipped, and the answer says which and why. (A fixed segment such as "status" wins over /orders/{id}.)
@@ -117,9 +147,12 @@ app.MapPatch("/orders/status", async (BulkStatusChangeRequest request, OrderServ
         ? Results.BadRequest(problem)
         : Results.Ok(await service.ChangeStatusesAsync(request)));
 
+// A new order. The shipping address is optional: it can be added later, until the order ships.
 app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =>
-    await service.PlaceOrderAsync(request) is int id
-        ? Results.Created($"/orders/{id}", new { id })
-        : Results.BadRequest("Unknown customer or product"));
+    request.ShippingAddress?.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : await service.PlaceOrderAsync(request) is int id
+            ? Results.Created($"/orders/{id}", new { id })
+            : Results.BadRequest("Unknown customer or product"));
 
 app.Run();

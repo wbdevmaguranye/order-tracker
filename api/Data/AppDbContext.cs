@@ -29,6 +29,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Order>().Property(o => o.Note).HasMaxLength(500);
         b.Entity<Order>().HasIndex(o => o.Status);
 
+        // The shipping address: a complex type, so its columns are in the Orders table, all NULL while
+        // there's no address (Line1, being required, is how EF Core tells "none" from "all blank").
+        b.Entity<Order>().ComplexProperty(o => o.ShippingAddress, a =>
+        {
+            a.Property(x => x.Name).HasMaxLength(Address.NameMaxLength);
+            a.Property(x => x.Line1).HasMaxLength(Address.LineMaxLength);
+            a.Property(x => x.Line2).HasMaxLength(Address.LineMaxLength);
+            a.Property(x => x.City).HasMaxLength(Address.CityMaxLength);
+            a.Property(x => x.Postcode).HasMaxLength(Address.PostcodeMaxLength);
+            a.Property(x => x.Country).HasMaxLength(Address.CountryMaxLength);
+        });
+        b.Entity<Order>().Property(o => o.Carrier).HasMaxLength(Order.CarrierMaxLength);
+        b.Entity<Order>().Property(o => o.TrackingNumber).HasMaxLength(Order.TrackingNumberMaxLength);
+
         b.Entity<OrderStatusChange>().Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
         b.Entity<OrderStatusChange>().Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
         b.Entity<OrderStatusChange>().Property(c => c.Note).HasMaxLength(OrderStatusChange.NoteMaxLength);

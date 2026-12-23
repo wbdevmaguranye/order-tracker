@@ -23,18 +23,80 @@ public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, Dat
 
 // History: the recorded status changes, oldest first. Changes made before history was kept aren't in
 // it, so it can have gaps (the page shows them). NextStatuses: what the status may change to now.
-// CustomerId: to fetch the customer's details and other orders.
+// CustomerId: to fetch the customer's details and other orders. ShippingAddress: null until it's given.
 public record OrderDetailDto(
     int Id, int CustomerId, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note,
+    Address? ShippingAddress, string? Carrier, string? TrackingNumber,
     List<OrderLineDto> Lines, List<OrderStatusChangeDto> History)
 {
     public decimal Total => Lines.Sum(l => l.Quantity * l.UnitPrice);
     public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
+
+    // What the page may edit now (OrderStatusRules), so it offers only what will be accepted.
+    public bool CanEditAddress => OrderStatusRules.CanEditAddress(Status);
+    public bool CanEditTracking => OrderStatusRules.CanEditTracking(Status);
 }
 
 // From: the status the user saw. If the order has moved on since, the change is refused rather than
 // applied to a status they never saw. Note: optional, kept in the history (up to 500 characters).
-public record UpdateStatusRequest(OrderStatus From, OrderStatus To, string? Note);
+// Carrier, TrackingNumber: optional, and only with To = Shipped (the bulk change has none).
+public record UpdateStatusRequest(
+    OrderStatus From, OrderStatus To, string? Note, string? Carrier = null, string? TrackingNumber = null)
+{
+    public string? ValidateTracking() =>
+        (Input.Clean(Carrier) ?? Input.Clean(TrackingNumber)) is not null && To != OrderStatus.Shipped
+            ? "A carrier and tracking number go with marking an order as shipped."
+            : new TrackingRequest(Carrier, TrackingNumber).Validate();
+}
+
+// A shipping address as sent to be saved: checked (Validate), then tidied into an Address (ToAddress).
+public record AddressRequest(string? Name, string? Line1, string? Line2, string? City, string? Postcode, string? Country)
+{
+    public string? Validate()
+    {
+        string[] missing =
+        [
+            .. new[] { ("first line", Line1), ("town or city", City), ("postcode", Postcode), ("country", Country) }
+                .Where(f => Input.Clean(f.Item2) is null)
+                .Select(f => f.Item1),
+        ];
+        if (missing.Length > 0)
+            return $"The address needs a {string.Join(", ", missing[..^1])}{(missing.Length > 1 ? " and " : "")}{missing[^1]}.";
+
+        return Input.TooLong("The name", Name, Address.NameMaxLength)
+            ?? Input.TooLong("The first line", Line1, Address.LineMaxLength)
+            ?? Input.TooLong("The second line", Line2, Address.LineMaxLength)
+            ?? Input.TooLong("The town or city", City, Address.CityMaxLength)
+            ?? Input.TooLong("The postcode", Postcode, Address.PostcodeMaxLength)
+            ?? Input.TooLong("The country", Country, Address.CountryMaxLength);
+    }
+
+    // Call after Validate: the required parts are there. Postcodes are kept in capitals.
+    public Address ToAddress() => new(
+        Input.Clean(Name), Input.Clean(Line1)!, Input.Clean(Line2), Input.Clean(City)!,
+        Input.Clean(Postcode)!.ToUpperInvariant(), Input.Clean(Country)!);
+}
+
+// Who delivers the order and their tracking number. Both blank: there's none.
+public record TrackingRequest(string? Carrier, string? TrackingNumber)
+{
+    public string? Validate() =>
+        Input.TooLong("The carrier", Carrier, Order.CarrierMaxLength)
+        ?? Input.TooLong("The tracking number", TrackingNumber, Order.TrackingNumberMaxLength);
+}
+
+// Typed text as it's kept: trimmed, and null when there's nothing but spaces.
+public static class Input
+{
+    public static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    public static string? TooLong(string what, string? text, int max) =>
+        Clean(text)?.Length > max ? $"{what} can be up to {max} characters." : null;
+}
+
+// What became of an edit to an order. NotAllowed: its status doesn't allow it (OrderStatusRules);
+// Moved: someone changed the order's status while it was being edited.
+public enum OrderEditResult { Changed, NotFound, NotAllowed, Moved }
 
 public enum StatusChangeResult { Changed, NotFound, Moved, NotAllowed, NoteTooLong }
 
@@ -61,7 +123,7 @@ public record BulkStatusChangeDto(List<int> Changed, List<SkippedOrderDto> Skipp
 public record SkippedOrderDto(int Id, StatusChangeResult Reason);
 
 public record PlaceOrderLine(int ProductId, int Quantity);
-public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines);
+public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines, AddressRequest? ShippingAddress = null);
 
 // The filters of the order list and its totals, read from the query string. A list takes several values
 // by repeating its key: ?status=New&status=Cancelled&order=11003&order=9887&customer=344.
