@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Dtos;
 
-public record OrderSummaryDto(int Id, string Customer, OrderStatus Status, DateTime PlacedAt, decimal Total, int LineCount);
+// NextStatuses: what the status may change to now, for the list's bulk change.
+public record OrderSummaryDto(int Id, string Customer, OrderStatus Status, DateTime PlacedAt, decimal Total, int LineCount)
+{
+    public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
+}
 
 public record OrderLineDto(string Product, int Quantity, decimal UnitPrice);
 
@@ -24,6 +28,28 @@ public record OrderDetailDto(
 public record UpdateStatusRequest(OrderStatus From, OrderStatus To, string? Note);
 
 public enum StatusChangeResult { Changed, NotFound, Moved, NotAllowed, NoteTooLong }
+
+// The same change for many orders (the order list's bulk change). Each order comes with the status the
+// user saw it in, as From does for one order. The note, if any, goes into each order's history.
+public record BulkStatusChangeRequest(List<OrderSeenAs> Orders, OrderStatus To, string? Note)
+{
+    public const int MaxOrders = 100;
+
+    // What's wrong with the request as a whole, if anything: checked before any order is changed.
+    public string? Validate() =>
+        Orders is not { Count: > 0 } ? "Choose at least one order." :
+        Orders.Count > MaxOrders ? $"At most {MaxOrders} orders can be changed at once." :
+        Orders.DistinctBy(o => o.Id).Count() != Orders.Count ? "An order is in the list twice." :
+        Note?.Trim().Length > OrderStatusChange.NoteMaxLength ? $"A note can be up to {OrderStatusChange.NoteMaxLength} characters." :
+        null;
+}
+
+public record OrderSeenAs(int Id, OrderStatus From);
+
+// Changed: the orders now in the new status. Skipped: the ones left as they were, and why (Moved: someone
+// changed it after the user chose it; NotFound: it no longer exists).
+public record BulkStatusChangeDto(List<int> Changed, List<SkippedOrderDto> Skipped);
+public record SkippedOrderDto(int Id, StatusChangeResult Reason);
 
 public record PlaceOrderLine(int ProductId, int Quantity);
 public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines);

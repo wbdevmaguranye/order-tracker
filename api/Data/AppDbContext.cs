@@ -31,7 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         b.Entity<OrderStatusChange>().Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
         b.Entity<OrderStatusChange>().Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
-        b.Entity<OrderStatusChange>().Property(c => c.Note).HasMaxLength(500);
+        b.Entity<OrderStatusChange>().Property(c => c.Note).HasMaxLength(OrderStatusChange.NoteMaxLength);
 
         b.Entity<OrderLine>().Property(l => l.UnitPrice).HasPrecision(10, 2);
 

@@ -99,9 +99,16 @@ app.MapPatch("/orders/{id}/status", async (int id, UpdateStatusRequest request, 
         StatusChangeResult.NotFound => Results.NotFound(),
         StatusChangeResult.Moved => Results.Conflict($"This order is no longer {request.From}: someone changed it after you opened it."),
         StatusChangeResult.NotAllowed => Results.BadRequest($"An order can't go from {request.From} to {request.To}."),
-        StatusChangeResult.NoteTooLong => Results.BadRequest("A note can be up to 500 characters."),
+        StatusChangeResult.NoteTooLong => Results.BadRequest($"A note can be up to {OrderStatusChange.NoteMaxLength} characters."),
         _ => throw new UnreachableException(),
     });
+
+// The same status change for many orders: the order list's bulk change. Orders that can't change are
+// skipped, and the answer says which and why. (A fixed segment such as "status" wins over /orders/{id}.)
+app.MapPatch("/orders/status", async (BulkStatusChangeRequest request, OrderService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : Results.Ok(await service.ChangeStatusesAsync(request)));
 
 app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =>
     await service.PlaceOrderAsync(request) is int id

@@ -108,7 +108,7 @@ public class OrderService(AppDbContext db)
     public async Task<StatusChangeResult> ChangeStatusAsync(int id, UpdateStatusRequest request)
     {
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
-        if (note?.Length > 500) return StatusChangeResult.NoteTooLong;
+        if (note?.Length > OrderStatusChange.NoteMaxLength) return StatusChangeResult.NoteTooLong;
 
         var order = await db.Orders.FindAsync(id);   // tracked: EF Core watches it for changes
         if (order is null) return StatusChangeResult.NotFound;
@@ -131,9 +131,26 @@ public class OrderService(AppDbContext db)
         }
         catch (DbUpdateConcurrencyException)         // changed by someone else between our read and save
         {
+            db.ChangeTracker.Clear();                // drop the failed change, or the next save would retry it
             return StatusChangeResult.Moved;
         }
         return StatusChangeResult.Changed;
+    }
+
+    // The same change for many orders, one by one through ChangeStatusAsync: each is checked against the
+    // rules and recorded on its own, so an order that can't change (someone else moved it) is skipped
+    // without stopping the rest. Up to BulkStatusChangeRequest.MaxOrders, so a few hundred milliseconds.
+    public async Task<BulkStatusChangeDto> ChangeStatusesAsync(BulkStatusChangeRequest request)
+    {
+        var changed = new List<int>();
+        var skipped = new List<SkippedOrderDto>();
+        foreach (var order in request.Orders)
+        {
+            var result = await ChangeStatusAsync(order.Id, new UpdateStatusRequest(order.From, request.To, request.Note));
+            if (result == StatusChangeResult.Changed) changed.Add(order.Id);
+            else skipped.Add(new SkippedOrderDto(order.Id, result));
+        }
+        return new BulkStatusChangeDto(changed, skipped);
     }
 
     public async Task<int?> PlaceOrderAsync(PlaceOrderRequest request)

@@ -4,6 +4,8 @@ namespace Api.Entities;
 // Written by OrderService.ChangeStatusAsync and never edited. Who made the change comes with logins.
 public class OrderStatusChange
 {
+    public const int NoteMaxLength = 500;
+
     public int Id { get; set; }
     public int OrderId { get; set; }
     public OrderStatus FromStatus { get; set; }
