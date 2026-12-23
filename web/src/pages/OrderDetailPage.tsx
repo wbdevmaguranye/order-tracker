@@ -1,8 +1,9 @@
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../api/http';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderTimeline, type TimelineEvent } from '../components/OrderTimeline';
+import { readBackTo } from '../hooks/useBackTo';
 import { useOrder } from '../hooks/useOrders';
 import { cn } from '../lib/cn';
 import { formatDateTime, formatMoney } from '../lib/format';
@@ -109,10 +110,13 @@ export function OrderDetailPage() {
   );
 }
 
+// Back to the list the order was opened from, with its filters and page (see useBackTo); opened any
+// other way, to all orders.
 function BackLink() {
+  const back = readBackTo(useLocation().state);
   return (
-    <Link to="/orders" className="text-sm text-yellow-400 hover:underline dark:text-white">
-      ← All orders
+    <Link to={back?.path ?? '/orders'} className="text-sm text-yellow-400 hover:underline dark:text-white">
+      ← {back?.label ?? 'All orders'}
     </Link>
   );
 }

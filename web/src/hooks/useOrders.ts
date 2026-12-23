@@ -3,7 +3,7 @@ import { useAsync } from './useAsync';
 
 // The filter as one string, to rerun a request when a filter changes: its lists are new arrays on
 // every render, so they can't be compared as they are.
-const filterKey = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) =>
+export const filterKey = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) =>
   JSON.stringify([statuses, orderIds, customerIds, from, to]);
 
 export function useOrders({ page, pageSize, ...filter }: OrderListParams) {

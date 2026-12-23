@@ -1,7 +1,6 @@
 import type { OrderTotals } from '../api/types';
-import { cn } from '../lib/cn';
-import { formatMoney } from '../lib/format';
-import { CopyButton } from './CopyButton';
+import { formatCount, formatMoney } from '../lib/format';
+import { TotalsBar } from './TotalsBar';
 
 interface OrderTotalsBarProps {
   totals: OrderTotals | undefined;
@@ -9,33 +8,18 @@ interface OrderTotalsBarProps {
   busy?: boolean;    // new totals are loading: dim the old ones
 }
 
-const count = (n: number) => n.toLocaleString('en-GB');
-
-// The totals of every order that matches the filters (all pages, not just this one), each with a copy
-// button. A bar of its own, styled like the table's header row.
-export function OrderTotalsBar({ totals, filtered, busy = false }: OrderTotalsBarProps) {
-  const items = [
-    { label: 'Orders', value: totals && count(totals.orders) },
-    { label: 'Customers', value: totals && count(totals.customers) },
-    { label: 'Line items', value: totals && count(totals.lineItems) },
-    { label: 'Total value', value: totals && formatMoney(totals.value) },
-  ];
-
+// The totals of every order that matches the filters.
+export function OrderTotalsBar({ totals, filtered, busy }: OrderTotalsBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm dark:border-gray-800 dark:bg-gray-800">
-      <p className="text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
-        {filtered ? 'Totals for the filtered orders' : 'Totals for all orders'}
-      </p>
-
-      <dl className={cn('flex flex-wrap items-center gap-x-6 gap-y-2 transition-opacity', busy && 'opacity-60')}>
-        {items.map(({ label, value }) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
-            <dd className="font-semibold text-gray-900 tabular-nums dark:text-gray-100">{value ?? '–'}</dd>
-            {value && <CopyButton value={value} label={label.toLowerCase()} />}
-          </div>
-        ))}
-      </dl>
-    </div>
+    <TotalsBar
+      label={filtered ? 'Totals for the filtered orders' : 'Totals for all orders'}
+      busy={busy}
+      totals={[
+        { label: 'Orders', value: totals && formatCount(totals.orders) },
+        { label: 'Customers', value: totals && formatCount(totals.customers) },
+        { label: 'Line items', value: totals && formatCount(totals.lineItems) },
+        { label: 'Total value', value: totals && formatMoney(totals.value) },
+      ]}
+    />
   );
 }
