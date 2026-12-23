@@ -313,7 +313,8 @@ public class OrderService(AppDbContext db)
     {
         if (!await db.Customers.AnyAsync(c => c.Id == request.CustomerId)) return null;
 
-        var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
+        // Lines: checked by the endpoint (PlaceOrderRequest.Validate), so there's at least one.
+        var productIds = request.Lines!.Select(l => l.ProductId).Distinct().ToList();
         var prices = await db.Products
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => p.Price);
@@ -325,7 +326,7 @@ public class OrderService(AppDbContext db)
             CustomerId = request.CustomerId,
             Status = OrderStatus.New,
             PlacedAt = now,
-            Lines = request.Lines.Select(l => new OrderLine
+            Lines = request.Lines!.Select(l => new OrderLine
             {
                 ProductId = l.ProductId,
                 Quantity = l.Quantity,

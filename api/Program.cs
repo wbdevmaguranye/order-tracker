@@ -196,11 +196,11 @@ app.MapPatch("/orders/status", async (BulkStatusChangeRequest request, OrderServ
 
 // A new order. The shipping address is optional: it can be added later, until the order ships.
 app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =>
-    request.ShippingAddress?.Validate() is { } problem
+    request.Validate() is { } problem
         ? Results.BadRequest(problem)
         : await service.PlaceOrderAsync(request) is int id
             ? Results.Created($"/orders/{id}", new { id })
-            : Results.BadRequest("Unknown customer or product"));
+            : Results.BadRequest("The customer or one of the products wasn't found: someone may have removed it."));
 
 // Whether address search is set up (there's an OS Places key), so the page offers it only then.
 app.MapGet("/addresses/search-status", (AddressSearchService service) => Results.Ok(new { available = service.Available }));

@@ -1,19 +1,18 @@
 import { useEffect, useId, useState } from 'react';
 import { addressSearchAvailable, addressSearchKnown } from '../api/addresses';
 import { setShippingAddress, setTracking } from '../api/orders';
-import type { AddressInput, OrderDetail, PostcodePlace, TrackingInput } from '../api/types';
+import type { AddressInput, OrderDetail, TrackingInput } from '../api/types';
 import { useOrderSave } from '../hooks/useOrderSave';
-import { usePostcodePlace } from '../hooks/usePostcodePlace';
 import { cn } from '../lib/cn';
 import { inputClass, labelClass } from '../lib/forms';
-import { addressInput, addressLines, CARRIERS, DEFAULT_COUNTRY, trackingPage, ukPostcode } from '../lib/shipping';
+import { addressInput, addressLines, CARRIERS, trackingPage } from '../lib/shipping';
 import { plainButton, saveButton } from '../lib/statusActions';
+import { AddressFields } from './AddressFields';
 import { AddressFinder } from './AddressFinder';
 import { CopyButton } from './CopyButton';
 import { Field, FieldSection, FieldTable, Missing } from './FieldTable';
 import { ExternalLinkIcon } from './icons';
 import { Modal } from './Modal';
-import { PostcodeHint } from './PostcodeHint';
 
 interface ShippingInfoProps {
   order: OrderDetail;
@@ -189,30 +188,6 @@ function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
   const saved = order.shippingAddress;
   const [values, setValues] = useState<AddressInput>(() => addressInput(saved));
   const { busy, error, save } = useOrderSave(onSaved, onStale);
-  const hintId = useId();
-
-  // The town (and the country, for Jersey, Guernsey and the Isle of Man) from the postcode, once one is
-  // typed. A box can be filled when it's empty, or still has the saved address's or the last lookup's
-  // value; never over what someone typed. A saved address's postcode goes with its saved town. A postcode
-  // whose town can't be told empties the town box only of the last lookup's town, which was another's.
-  const [postcodeTyped, setPostcodeTyped] = useState(false);
-  const [filled, setFilled] = useState({ city: '', country: '' });
-  const savedPostcode = saved && ukPostcode(saved.postcode);
-  const townFor = (place: PostcodePlace) => (saved && place.postcode === savedPostcode ? saved.city : place.town);
-  const lookup = usePostcodePlace(postcodeTyped ? values.postcode : '', place => {
-    const replaceable = (box: string, ...others: (string | undefined)[]) => !box.trim() || others.includes(box);
-    const town = townFor(place);
-    const city = town
-      ? town !== values.city && replaceable(values.city, filled.city, saved?.city) ? town : null
-      : filled.city && values.city === filled.city ? '' : null;
-    const country =
-      place.country !== values.country && replaceable(values.country, DEFAULT_COUNTRY, filled.country, saved?.country)
-        ? place.country
-        : null;
-    if (city === null && country === null) return;
-    setFilled(f => ({ city: city ?? f.city, country: country ?? f.country }));
-    setValues(v => ({ ...v, city: city ?? v.city, country: country ?? v.country }));
-  });
   // Finding the address by postcode, when the API has it set up (undefined: not known yet).
   const [canSearch, setCanSearch] = useState<boolean | undefined>(addressSearchKnown);
   useEffect(() => {
@@ -220,11 +195,6 @@ function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
   }, [canSearch]);
   // A shipped order's address can be added, for the record, but not changed after.
   const shipped = order.status === 'Shipped' || order.status === 'Delivered';
-  const field = (key: keyof AddressInput) => ({
-    value: values[key],
-    onChange: (e: { target: { value: string } }) => setValues(v => ({ ...v, [key]: e.target.value })),
-    className: inputClass,
-  });
 
   return (
     <Modal
@@ -248,62 +218,7 @@ function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
           onPick={a => setValues(v => ({ ...v, line1: a.line1, line2: a.line2 ?? '', city: a.city, postcode: a.postcode, country: a.country }))}
         />
       )}
-      <label className={labelClass}>
-        Name <span className={cn('font-normal', muted)}>(if not the customer)</span>
-        <input {...field('name')} maxLength={100} placeholder={order.customer} autoComplete="shipping name" />
-      </label>
-      <label className={labelClass}>
-        Address line 1
-        <input {...field('line1')} required maxLength={100} autoComplete="shipping address-line1" data-autofocus />
-      </label>
-      <label className={labelClass}>
-        Address line 2 <span className={cn('font-normal', muted)}>(optional)</span>
-        <input {...field('line2')} maxLength={100} autoComplete="shipping address-line2" />
-      </label>
-      {/* The postcode before the town, which it fills in. */}
-      <div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className={labelClass}>
-            Postcode
-            <input
-              {...field('postcode')}
-              onChange={e => {
-                setPostcodeTyped(true);
-                setValues(v => ({ ...v, postcode: e.target.value }));
-              }}
-              // "ls14ap" → "LS1 4AP" on the way out of the box.
-              onBlur={() => {
-                const tidy = ukPostcode(values.postcode);
-                if (tidy && tidy !== values.postcode) setValues(v => ({ ...v, postcode: tidy }));
-              }}
-              required
-              maxLength={12}
-              autoComplete="shipping postal-code"
-              aria-describedby={hintId}
-            />
-          </label>
-          <label className={labelClass}>
-            Town or city
-            <input {...field('city')} required maxLength={60} autoComplete="shipping address-level2" />
-          </label>
-        </div>
-        <PostcodeHint
-          id={hintId}
-          lookup={lookup}
-          town={lookup.state === 'found' ? townFor(lookup.place) : null}
-          city={values.city}
-          country={values.country}
-          filled={filled}
-          onUse={town => {
-            setValues(v => ({ ...v, city: town }));
-            setFilled(f => ({ ...f, city: town }));
-          }}
-        />
-      </div>
-      <label className={labelClass}>
-        Country
-        <input {...field('country')} required maxLength={60} autoComplete="shipping country-name" />
-      </label>
+      <AddressFields values={values} setValues={setValues} saved={saved} customer={order.customer} />
     </Modal>
   );
 }

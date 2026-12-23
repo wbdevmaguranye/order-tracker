@@ -153,7 +153,23 @@ public record BulkStatusChangeDto(List<int> Changed, List<SkippedOrderDto> Skipp
 public record SkippedOrderDto(int Id, StatusChangeResult Reason);
 
 public record PlaceOrderLine(int ProductId, int Quantity);
-public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines, AddressRequest? ShippingAddress = null);
+
+// A new order: who it's for, what's in it (each product once, at today's price), and where it goes, if
+// that's known yet: it can be added later, until the order ships.
+public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine>? Lines, AddressRequest? ShippingAddress = null)
+{
+    public const int MaxLines = 100;
+
+    public string? Validate()
+    {
+        if (Lines is not { Count: > 0 } || Lines.Any(l => l is null)) return "An order needs at least one line.";
+        if (Lines.Count > MaxLines) return $"An order can have up to {MaxLines} lines.";
+        if (Lines.DistinctBy(l => l.ProductId).Count() < Lines.Count)
+            return "Each product can be on a new order once: give it the whole quantity.";
+        return Lines.Select(l => AddLineRequest.CheckQuantity(l.Quantity)).FirstOrDefault(p => p is not null)
+            ?? ShippingAddress?.Validate();
+    }
+}
 
 // The filters of the order list and its totals, read from the query string. A list takes several values
 // by repeating its key: ?status=New&status=Cancelled&order=11003&order=9887&customer=344.
