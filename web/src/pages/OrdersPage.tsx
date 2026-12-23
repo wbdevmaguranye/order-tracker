@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { getMatchingOrders } from '../api/orders';
 import type { SelectedOrder } from '../api/types';
 import { BulkOutcomeNotice, BulkStatusCommands, type BulkOutcome } from '../components/BulkStatusCommands';
+import { commandButton, commandIcon, CommandDivider } from '../components/CommandBar';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { PlusIcon } from '../components/icons';
 import { ClearFiltersButton, OrderFilterFields } from '../components/ListFilters';
 import { ListPage } from '../components/ListPage';
 import { OrdersTable } from '../components/OrdersTable';
 import { OrderTotalsBar } from '../components/OrderTotalsBar';
 import { Pagination } from '../components/Pagination';
+import { useBackTo } from '../hooks/useBackTo';
 import { hasOrderFilter, noOrderFilter, readOrderFilter, useListParams } from '../hooks/useListParams';
 import { filterKey, useOrders, useOrderTotals } from '../hooks/useOrders';
+import { cn } from '../lib/cn';
+import { NEW_ORDER_PATH } from '../lib/paths';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
@@ -20,6 +26,7 @@ export function OrdersPage() {
   const { searchParams, page, setFilters, setPage } = useListParams();
   const filter = readOrderFilter(searchParams);
   const filtered = hasOrderFilter(filter);
+  const back = useBackTo('List');
 
   const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, ...filter });
   const totals = useOrderTotals(filter);
@@ -73,25 +80,30 @@ export function OrdersPage() {
       commands={
         <>
           {/* With the list's address, so the new order's breadcrumb (and Back, once it's placed) return here. */}
-          <Link to={NEW_ORDER_PATH} state={back} className={cn(commandButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white')}>
+          <Link
+            to={NEW_ORDER_PATH}
+            state={back}
+            className={cn(commandButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white')}
+          >
             <PlusIcon className={cn(commandIcon, 'text-blue-600 dark:text-blue-400')} />
             New order
           </Link>
           <CommandDivider />
           <BulkStatusCommands
-          orders={checkedOrders}
-          elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
-          matching={data?.totalCount}
-          pageAllTicked={pageAllTicked}
-          onSelectAll={selectAllMatching}
-          onClear={() => setCheckedOrders(listFilter, [])}
-          onChanged={result => {
-            setCheckedOrders(listFilter, []);
-            setOutcome(result);
-            reload();
-            totals.reload();
-          }}
-        />
+            orders={checkedOrders}
+            elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
+            matching={data?.totalCount}
+            pageAllTicked={pageAllTicked}
+            onSelectAll={selectAllMatching}
+            onClear={() => setCheckedOrders(listFilter, [])}
+            onChanged={result => {
+              setCheckedOrders(listFilter, []);
+              setOutcome(result);
+              reload();
+              totals.reload();
+            }}
+          />
+        </>
       }
       notice={outcome && <BulkOutcomeNotice {...outcome} onDismiss={() => setOutcome(null)} />}
       filters={
