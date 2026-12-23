@@ -21,7 +21,8 @@ interface Entry {
 const fieldName: Record<OrderEdit['field'], string> = { ShippingAddress: 'Address', Tracking: 'Tracking', Lines: 'Line' };
 
 // Everything recorded about the order, newest first: when it was placed, each status change with its
-// note, each change to its address and tracking with what it was before and after, and each line added.
+// note, each change to its address and tracking with what it was before and after, and each line added,
+// changed or removed.
 export function OrderLog({ order }: { order: OrderDetail }) {
   const all = entries(order);
   const hasNotes = all.some(e => e.note);

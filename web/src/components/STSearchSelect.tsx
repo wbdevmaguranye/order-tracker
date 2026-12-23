@@ -61,10 +61,17 @@ export function STSearchSelect({
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0); // the highlighted row in the list
   const [results, setResults] = useState<SelectOption[]>([]);
+  const [resultsFor, setResultsFor] = useState<string | null>(null); // the search `results` answer
   const [loading, setLoading] = useState(false);
+  // Enter was pressed while the list still showed the answer to earlier typing: it means the top result
+  // for what's typed now, picked when that comes (not the top of the old list, a different product).
+  const pickWhenFound = useRef(false);
+  const toggleRef = useRef<(o: SelectOption) => void>(() => {});
 
   const search = query.trim();
   const isSelected = (o: SelectOption) => selected.some(s => s.value === o.value);
+  // Searching (loadOptions): the list on show is for earlier typing until the answer for this comes.
+  const stale = !options && resultsFor !== search;
 
   // The latest loadOptions, without searching again whenever the parent re-renders.
   const loadRef = useRef(loadOptions);
@@ -79,8 +86,19 @@ export function STSearchSelect({
       () => {
         setLoading(true);
         loadRef.current!(search)
-          .then(found => !ignore && setResults(found))
-          .catch(() => !ignore && setResults([]))
+          .then(found => {
+            if (ignore) return;
+            setResults(found);
+            setResultsFor(search);
+            if (pickWhenFound.current && found[0]) toggleRef.current(found[0]);
+            pickWhenFound.current = false;
+          })
+          .catch(() => {
+            if (ignore) return;
+            setResults([]);
+            setResultsFor(search);
+            pickWhenFound.current = false;
+          })
           .finally(() => !ignore && setLoading(false));
       },
       search ? DELAY : 0, // opening the list: no need to wait
@@ -119,6 +137,7 @@ export function STSearchSelect({
     setOpen(false);
     setQuery('');
     setActive(0);
+    pickWhenFound.current = false;
   }
 
   const toggle = (o: SelectOption) => {
@@ -127,6 +146,10 @@ export function STSearchSelect({
       close();
     } else onChange(isSelected(o) ? selected.filter(s => s.value !== o.value) : [...selected, o]);
   };
+  // For a pick made when a search's answer comes: the toggle of then, with the choices as they are then.
+  useEffect(() => {
+    toggleRef.current = toggle;
+  });
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     switch (e.key) {
@@ -140,12 +163,20 @@ export function STSearchSelect({
         setActive(Math.max(activeIndex - 1, 0));
         break;
       case 'Enter':
-        if (open && visible[activeIndex]) {
+        if (!open) break;
+        if (stale && search) {
+          e.preventDefault();
+          pickWhenFound.current = true;
+        } else if (visible[activeIndex]) {
           e.preventDefault();
           toggle(visible[activeIndex]);
         }
         break;
       case 'Escape':
+        // Used up here when there's typing to clear or a list to close, so a modal round the box stays
+        // open; with neither, it's left to close the modal.
+        if (query || open) e.preventDefault();
+        pickWhenFound.current = false;
         if (query) setQuery('');
         else close();
         break;
@@ -250,6 +281,7 @@ export function STSearchSelect({
               setQuery(e.target.value);
               setActive(0);
               setOpen(true);
+              pickWhenFound.current = false;   // Enter was for what was typed before
             }}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
@@ -273,7 +305,15 @@ export function STSearchSelect({
 
       {open && (
         <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-64 rounded-md border border-gray-200 bg-white py-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900">
-          <ul id={listId} role="listbox" aria-label={label} aria-multiselectable="true" className="scrollbar max-h-72 overflow-auto">
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={label}
+            aria-multiselectable={!single}
+            aria-busy={stale && !!search}
+            // Faded while it's the answer to earlier typing.
+            className={cn('scrollbar max-h-72 overflow-auto', stale && search && 'opacity-60')}
+          >
             {visible.map((o, i) => {
               const chosen = isSelected(o);
               return (

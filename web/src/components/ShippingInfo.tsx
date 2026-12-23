@@ -1,14 +1,15 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError } from '../api/http';
+import { useId, useState } from 'react';
 import { setShippingAddress, setTracking } from '../api/orders';
 import type { AddressInput, OrderDetail, TrackingInput } from '../api/types';
+import { useOrderSave } from '../hooks/useOrderSave';
 import { cn } from '../lib/cn';
 import { inputClass, labelClass } from '../lib/forms';
 import { addressInput, addressLines, CARRIERS, trackingPage } from '../lib/shipping';
 import { plainButton, saveButton } from '../lib/statusActions';
 import { CopyButton } from './CopyButton';
-import { Field, FieldSection, FieldSpan, FieldTable, Missing } from './FieldTable';
+import { Field, FieldSection, FieldTable, Missing } from './FieldTable';
 import { ExternalLinkIcon } from './icons';
+import { Modal } from './Modal';
 
 interface ShippingInfoProps {
   order: OrderDetail;
@@ -20,12 +21,12 @@ const muted = 'text-gray-500 dark:text-gray-400';
 const action = 'text-sm font-normal text-blue-600 hover:underline dark:text-blue-400';
 
 // Where the order goes, and who's taking it there: the address, the carrier and the tracking number (a
-// link to the carrier's page for the parcel), each changed in place. The API's rules say when
+// link to the carrier's page for the parcel), each changed in a modal. The API's rules say when
 // (canEditAddress: until it ships, or after if none was given; canEditTracking: from picking on), and the
 // page offers a change only then.
 export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
   const [editing, setEditing] = useState<'address' | 'tracking' | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);   // why the last save failed, when the form has gone
+  const [problem, setProblem] = useState<string | null>(null);   // why the last save failed, once its modal has gone
 
   const address = order.shippingAddress;
   const hasTracking = !!(order.carrier || order.trackingNumber);
@@ -34,17 +35,21 @@ export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
     setProblem(null);
     setEditing(part);
   }
-  function saved(next: OrderDetail) {
-    setEditing(null);
-    onChanged(next);
-  }
-  // Someone changed the order (shipped it, say) while the form was open: close the form, say why, and
-  // show the order as it is now. Other errors stay in the form, to correct and try again.
-  function stale(message: string) {
-    setEditing(null);
-    setProblem(message);
-    onStale();
-  }
+  const formProps = {
+    order,
+    onSaved: (next: OrderDetail) => {
+      setEditing(null);
+      onChanged(next);
+    },
+    // Someone changed the order (shipped it, say) while the modal was open: close it, say why, and show
+    // the order as it is now. Other errors stay in the modal, to correct and try again.
+    onStale: (message: string) => {
+      setEditing(null);
+      setProblem(message);
+      onStale();
+    },
+    onClose: () => setEditing(null),
+  };
 
   const editTracking = order.canEditTracking && (
     <button type="button" onClick={() => edit('tracking')} className={action}>
@@ -60,51 +65,39 @@ export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
         </p>
       )}
       <FieldTable>
-        {editing === 'address' ? (
-          <FieldSpan>
-            <h4 className="mb-3 text-sm font-medium">Deliver to</h4>
-            <AddressForm order={order} onSaved={saved} onStale={stale} onCancel={() => setEditing(null)} />
-          </FieldSpan>
-        ) : (
-          <Field
-            label="Deliver to"
-            actions={
-              <>
-                {address && <CopyButton value={addressLines(address, order.customer).join('\n')} label="address" />}
-                {order.canEditAddress && (
-                  <button type="button" onClick={() => edit('address')} className={action}>
-                    {address ? 'Change' : 'Add address'}
-                  </button>
-                )}
-              </>
-            }
-          >
-            {address ? (
-              <address className="not-italic">
-                {addressLines(address, order.customer).map((line, i) => (
-                  <span key={i} className="block">
-                    {line}
-                  </span>
-                ))}
-              </address>
-            ) : (
-              <Missing>
-                {order.status === 'New' || order.status === 'Picking'
-                  ? 'No address yet.'
-                  : order.status === 'Cancelled'
-                    ? 'None was given.'
-                    : 'None was recorded.'}
-              </Missing>
-            )}
-          </Field>
-        )}
+        <Field
+          label="Deliver to"
+          actions={
+            <>
+              {address && <CopyButton value={addressLines(address, order.customer).join('\n')} label="address" />}
+              {order.canEditAddress && (
+                <button type="button" onClick={() => edit('address')} className={action}>
+                  {address ? 'Change' : 'Add address'}
+                </button>
+              )}
+            </>
+          }
+        >
+          {address ? (
+            <address className="not-italic">
+              {addressLines(address, order.customer).map((line, i) => (
+                <span key={i} className="block">
+                  {line}
+                </span>
+              ))}
+            </address>
+          ) : (
+            <Missing>
+              {order.status === 'New' || order.status === 'Picking'
+                ? 'No address yet.'
+                : order.status === 'Cancelled'
+                  ? 'None was given.'
+                  : 'None was recorded.'}
+            </Missing>
+          )}
+        </Field>
 
-        {editing === 'tracking' ? (
-          <FieldSpan>
-            <h4 className="mb-3 text-sm font-medium">Tracking</h4>
-            <TrackingForm order={order} onSaved={saved} onStale={stale} onCancel={() => setEditing(null)} />
-          </FieldSpan>
-        ) : hasTracking ? (
+        {hasTracking ? (
           <>
             <Field label="Carrier" actions={editTracking}>
               {order.carrier ?? <Missing>Not given</Missing>}
@@ -134,6 +127,9 @@ export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
           </Field>
         )}
       </FieldTable>
+
+      {editing === 'address' && <AddressDialog {...formProps} />}
+      {editing === 'tracking' && <TrackingDialog {...formProps} />}
     </FieldSection>
   );
 }
@@ -159,37 +155,30 @@ function TrackingNumber({ carrier, number }: { carrier: string | null; number: s
   );
 }
 
-interface FormProps {
+interface DialogProps {
   order: OrderDetail;
   onSaved: (order: OrderDetail) => void;
   onStale: (message: string) => void;
-  onCancel: () => void;
+  onClose: () => void;
 }
 
-// Saves with `request`, and keeps any error to show in the form, unless the order changed meanwhile.
-function useSave(onSaved: (order: OrderDetail) => void, onStale: (message: string) => void) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(request: () => Promise<OrderDetail>) {
-    setBusy(true);
-    setError(null);
-    try {
-      onSaved(await request());
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      if (e instanceof ApiError && e.status === 409) onStale(message);
-      else setError(message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, error, save };
+// Cancel, and the button that saves ("Saving…" meanwhile).
+function DialogActions({ busy, saveLabel, onClose }: { busy: boolean; saveLabel: string; onClose: () => void }) {
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={onClose} className={plainButton}>
+        Cancel
+      </button>
+      <button type="submit" disabled={busy} className={saveButton}>
+        {busy ? 'Saving…' : saveLabel}
+      </button>
+    </>
+  );
 }
 
-function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
+function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
   const [values, setValues] = useState<AddressInput>(() => addressInput(order.shippingAddress));
-  const { busy, error, save } = useSave(onSaved, onStale);
+  const { busy, error, save } = useOrderSave(onSaved, onStale);
   // A shipped order's address can be added, for the record, but not changed after.
   const shipped = order.status === 'Shipped' || order.status === 'Delivered';
   const field = (key: keyof AddressInput) => ({
@@ -199,15 +188,18 @@ function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
   });
 
   return (
-    <EditForm
+    <Modal
+      title={order.shippingAddress ? 'Change shipping address' : 'Add shipping address'}
+      description={`Order ${order.id}, for ${order.customer}`}
       onSubmit={() => save(() => setShippingAddress(order.id, values))}
-      onCancel={onCancel}
+      onClose={onClose}
       busy={busy}
       error={error}
-      saveLabel="Save address"
+      size="lg"
+      actions={<DialogActions busy={busy} saveLabel="Save address" onClose={onClose} />}
     >
       {shipped && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           This order has shipped, so the address can’t be changed once it’s saved.
         </p>
       )}
@@ -217,7 +209,7 @@ function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
       </label>
       <label className={labelClass}>
         Address line 1
-        <input {...field('line1')} required maxLength={100} autoComplete="shipping address-line1" autoFocus />
+        <input {...field('line1')} required maxLength={100} autoComplete="shipping address-line1" data-autofocus />
       </label>
       <label className={labelClass}>
         Address line 2 <span className={cn('font-normal', muted)}>(optional)</span>
@@ -237,26 +229,28 @@ function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
         Country
         <input {...field('country')} required maxLength={60} autoComplete="shipping country-name" />
       </label>
-    </EditForm>
+    </Modal>
   );
 }
 
-function TrackingForm({ order, onSaved, onStale, onCancel }: FormProps) {
+function TrackingDialog({ order, onSaved, onStale, onClose }: DialogProps) {
   const [values, setValues] = useState<TrackingInput>({
     carrier: order.carrier ?? '',
     trackingNumber: order.trackingNumber ?? '',
   });
-  const { busy, error, save } = useSave(onSaved, onStale);
+  const { busy, error, save } = useOrderSave(onSaved, onStale);
   const carriersId = useId();
   const had = !!(order.carrier || order.trackingNumber);
 
   return (
-    <EditForm
+    <Modal
+      title={had ? 'Change tracking' : 'Add tracking'}
+      description={`Order ${order.id}, for ${order.customer}`}
       onSubmit={() => save(() => setTracking(order.id, values))}
-      onCancel={onCancel}
+      onClose={onClose}
       busy={busy}
       error={error}
-      saveLabel="Save tracking"
+      actions={<DialogActions busy={busy} saveLabel="Save tracking" onClose={onClose} />}
     >
       <label className={labelClass}>
         Carrier
@@ -267,7 +261,7 @@ function TrackingForm({ order, onSaved, onStale, onCancel }: FormProps) {
           maxLength={40}
           placeholder="For example: Royal Mail"
           className={inputClass}
-          autoFocus
+          data-autofocus
         />
         <datalist id={carriersId}>
           {CARRIERS.map(c => (
@@ -285,46 +279,6 @@ function TrackingForm({ order, onSaved, onStale, onCancel }: FormProps) {
         />
       </label>
       {had && <p className={cn('text-xs', muted)}>Clear both boxes to remove them.</p>}
-    </EditForm>
-  );
-}
-
-interface EditFormProps {
-  onSubmit: () => void;
-  onCancel: () => void;
-  busy: boolean;
-  error: string | null;
-  saveLabel: string;
-  children: ReactNode;
-}
-
-// A form in the card: its boxes, any error, then Cancel and Save. Escape cancels.
-function EditForm({ onSubmit, onCancel, busy, error, saveLabel, children }: EditFormProps) {
-  return (
-    <form
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-      onKeyDown={e => {
-        if (e.key === 'Escape' && !busy) onCancel();
-      }}
-      className="space-y-3"
-    >
-      {children}
-      {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2 pt-1">
-        <button type="button" disabled={busy} onClick={onCancel} className={plainButton}>
-          Cancel
-        </button>
-        <button type="submit" disabled={busy} className={saveButton}>
-          {busy ? 'Saving…' : saveLabel}
-        </button>
-      </div>
-    </form>
+    </Modal>
   );
 }

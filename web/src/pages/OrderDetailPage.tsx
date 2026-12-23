@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/http';
-import type { CustomerRow, OrderDetail, OrderSummary, PagedResult } from '../api/types';
-import { AddLineForm } from '../components/AddLineForm';
+import type { CustomerRow, OrderDetail, OrderLine, OrderSummary, PagedResult } from '../api/types';
 import { CommandBar } from '../components/CommandBar';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { Field, FieldSection, FieldTable, Missing } from '../components/FieldTable';
-import { PlusIcon } from '../components/icons';
+import { PencilIcon, PlusIcon, TrashIcon } from '../components/icons';
+import { AddLineDialog, ChangeLineDialog, RemoveLineDialog } from '../components/LineDialogs';
 import { OrderLog } from '../components/OrderLog';
 import { OrderStatusActions } from '../components/OrderStatusActions';
 import { OrderStatusBadge, OrderStatusChip } from '../components/OrderStatusBadge';
@@ -188,77 +188,101 @@ export function OrderDetailPage() {
 }
 
 // Why the order's lines can't change, for the toolbar.
-function cantAddLines(order: OrderDetail) {
+function linesLocked(order: OrderDetail) {
   return order.status === 'Cancelled'
-    ? 'Lines can’t be added to a cancelled order.'
-    : 'Lines can’t be added: this order has shipped.';
+    ? 'Lines can’t change on a cancelled order.'
+    : 'Lines can’t change: this order has shipped.';
 }
+
+// Which modal the line items have open, and for which line.
+type LineDialog = { kind: 'add' } | { kind: 'change'; line: OrderLine } | { kind: 'remove'; line: OrderLine };
 
 interface LineItemsProps {
   order: OrderDetail;
-  onChanged: (order: OrderDetail) => void;   // a line was added: the order as the API has it now
+  onChanged: (order: OrderDetail) => void;   // a line was added, changed or removed: the order as the API has it now
   onStale: () => void;                       // the order changed meanwhile: fetch it again
 }
 
-// The order's lines, with a toolbar above them: Add line item opens a form in its place (until the order
-// ships, when the button stays, greyed out, with the reason beside it).
+// The order's lines, with a toolbar above them: Add line item, and on each line Change quantity and
+// Remove, each opening a modal. Until the order ships: then the button stays, greyed out, with the reason
+// beside it, and the lines' buttons go.
 function LineItems({ order, onChanged, onStale }: LineItemsProps) {
-  const [adding, setAdding] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);   // why the last add failed, once its form has gone
+  const [dialog, setDialog] = useState<LineDialog | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);   // why the last change failed, once its modal has gone
+
+  function open(next: LineDialog) {
+    setProblem(null);
+    setDialog(next);
+  }
+  const dialogProps = {
+    order,
+    onSaved: (changed: OrderDetail) => {
+      setDialog(null);
+      onChanged(changed);
+    },
+    // Someone changed the order (shipped it, removed the line) while the modal was open: close it, say
+    // why, and show the order as it is now.
+    onStale: (message: string) => {
+      setDialog(null);
+      setProblem(message);
+      onStale();
+    },
+    onClose: () => setDialog(null),
+  };
 
   return (
     <>
       <TabToolbar>
-        {adding ? (
-          <AddLineForm
-            order={order}
-            onAdded={changed => {
-              setAdding(false);
-              onChanged(changed);
-            }}
-            onStale={message => {
-              setAdding(false);
-              setProblem(message);
-              onStale();
-            }}
-            onCancel={() => setAdding(false)}
-          />
+        {problem ? (
+          <p role="alert" className="text-red-700 dark:text-red-300">
+            {problem}
+          </p>
         ) : (
-          <>
-            {problem ? (
-              <p role="alert" className="text-red-700 dark:text-red-300">
-                {problem}
-              </p>
-            ) : (
-              <p className={muted}>
-                {order.canEditLines ? 'Lines can be added until the order ships.' : cantAddLines(order)}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={!order.canEditLines}
-              title={order.canEditLines ? 'Add a product to this order' : cantAddLines(order)}
-              onClick={() => {
-                setProblem(null);
-                setAdding(true);
-              }}
-              className={cn(saveButton, 'inline-flex items-center gap-1.5')}
-            >
-              <PlusIcon className="size-4" aria-hidden />
-              Add line item
-            </button>
-          </>
+          <p className={muted}>
+            {order.canEditLines ? 'Lines can be added, changed or removed until the order ships.' : linesLocked(order)}
+          </p>
         )}
+        <button
+          type="button"
+          disabled={!order.canEditLines}
+          title={order.canEditLines ? 'Add a product to this order' : linesLocked(order)}
+          onClick={() => open({ kind: 'add' })}
+          className={cn(saveButton, 'inline-flex items-center gap-1.5')}
+        >
+          <PlusIcon className="size-4" aria-hidden />
+          Add line item
+        </button>
       </TabToolbar>
-      <LinesTable order={order} />
+      <LinesTable
+        order={order}
+        onChange={order.canEditLines ? line => open({ kind: 'change', line }) : undefined}
+        onRemove={order.canEditLines ? line => open({ kind: 'remove', line }) : undefined}
+      />
+
+      {dialog?.kind === 'add' && <AddLineDialog {...dialogProps} />}
+      {dialog?.kind === 'change' && <ChangeLineDialog {...dialogProps} line={dialog.line} />}
+      {dialog?.kind === 'remove' && <RemoveLineDialog {...dialogProps} line={dialog.line} />}
     </>
   );
 }
 
+const lineButton =
+  'inline-flex size-7 items-center justify-center rounded-md text-gray-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400';
+
+interface LinesTableProps {
+  order: OrderDetail;
+  // Given while the lines can change: each line gets a button for each.
+  onChange?: (line: OrderLine) => void;
+  onRemove?: (line: OrderLine) => void;
+}
+
 // What was ordered: each product (a link to every order line for it), its SKU for picking, and the
-// quantities and prices, with the units and total at the foot.
-function LinesTable({ order }: { order: OrderDetail }) {
+// quantities and prices, with the units and total at the foot. While the lines can change, each ends
+// with Change quantity and Remove (not on the only line: an order needs one).
+function LinesTable({ order, onChange, onRemove }: LinesTableProps) {
   const units = order.lines.reduce((n, l) => n + l.quantity, 0);
+  const editable = !!(onChange && onRemove);
+  const onlyLine = order.lines.length === 1;
   return (
     <table className="min-w-full text-sm">
       <thead className={tableHead}>
@@ -268,19 +292,23 @@ function LinesTable({ order }: { order: OrderDetail }) {
           <th className="px-4 py-2 text-right font-medium">Qty</th>
           <th className="px-4 py-2 text-right font-medium">Unit price</th>
           <th className="px-4 py-2 text-right font-medium">Line total</th>
+          {editable && (
+            <th className="w-px py-2 pr-3 pl-2">
+              <span className="sr-only">Change or remove</span>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
         {order.lines.length === 0 ? (
           <tr>
-            <td colSpan={5} className={cn('px-4 py-6 text-center', muted)}>
+            <td colSpan={editable ? 6 : 5} className={cn('px-4 py-6 text-center', muted)}>
               This order has no lines.
             </td>
           </tr>
         ) : (
-          order.lines.map((line, i) => (
-            // The API sends no line id yet, so position is the key here (the list never re-orders).
-            <tr key={i} className="group">
+          order.lines.map(line => (
+            <tr key={line.id} className="group">
               <td className="px-4 py-2">
                 <Link to={productItemsPath(line.productId, {})} title={`Every order line for ${line.product}`} className={link}>
                   {line.product}
@@ -295,6 +323,31 @@ function LinesTable({ order }: { order: OrderDetail }) {
               <td className="px-4 py-2 text-right tabular-nums">{formatCount(line.quantity)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.quantity * line.unitPrice)}</td>
+              {editable && (
+                <td className="py-1 pr-3 pl-2">
+                  <div className="flex justify-end gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onChange?.(line)}
+                      aria-label={`Change quantity of ${line.product}`}
+                      title="Change quantity"
+                      className={cn(lineButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-gray-100')}
+                    >
+                      <PencilIcon className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemove?.(line)}
+                      disabled={onlyLine}
+                      aria-label={`Remove ${line.product}`}
+                      title={onlyLine ? 'An order needs at least one line. To drop it, cancel the order.' : 'Remove line'}
+                      className={cn(lineButton, 'enabled:hover:bg-red-50 enabled:hover:text-red-700 dark:enabled:hover:bg-red-500/15 dark:enabled:hover:text-red-300')}
+                    >
+                      <TrashIcon className="size-4" />
+                    </button>
+                  </div>
+                </td>
+              )}
             </tr>
           ))
         )}
@@ -309,6 +362,7 @@ function LinesTable({ order }: { order: OrderDetail }) {
           </td>
           <td />
           <td className="px-4 py-3 text-right tabular-nums">{formatMoney(order.total)}</td>
+          {editable && <td />}
         </tr>
       </tfoot>
     </table>

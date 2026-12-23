@@ -52,17 +52,6 @@ export function Field({ label, sub, actions, children }: FieldProps) {
   );
 }
 
-// A row across both columns, in place of fields: a form to change them.
-export function FieldSpan({ children }: { children: ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={2} className="px-4 py-3">
-        {children}
-      </td>
-    </tr>
-  );
-}
-
 // A value that isn't there: "Not given", "None yet."
 export function Missing({ children }: { children: ReactNode }) {
   return <span className={cn('font-normal', muted)}>{children}</span>;
