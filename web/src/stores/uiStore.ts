@@ -8,6 +8,10 @@ interface UiState {
   // so it is still highlighted when you come back from that order's details.
   selectedOrderId: number | null;
   selectOrder: (id: number | null) => void;
+
+  // The same for the item list (an order line's id).
+  selectedItemId: number | null;
+  selectItem: (id: number | null) => void;
 }
 
 export const useUiStore = create<UiState>(set => ({
@@ -16,4 +20,7 @@ export const useUiStore = create<UiState>(set => ({
 
   selectedOrderId: null,
   selectOrder: id => set({ selectedOrderId: id }),
+
+  selectedItemId: null,
+  selectItem: id => set({ selectedItemId: id }),
 }));
