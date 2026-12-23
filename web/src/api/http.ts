@@ -3,6 +3,9 @@ import axios from 'axios';
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   headers: { 'Content-Type': 'application/json' },
+  // A list goes as a repeated key, status=New&status=Cancelled, which ASP.NET reads into an array.
+  // (Axios's default, status[]=New, it doesn't.)
+  paramsSerializer: { indexes: null },
 });
 
 http.interceptors.request.use(config => {

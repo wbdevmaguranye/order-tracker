@@ -1,11 +1,21 @@
 import { http } from './http';
-import type { OrderDetail, OrderStatus, OrderSummary, OrderTotals, PagedResult, PlaceOrderRequest } from './types';
+import type {
+  OrderDetail,
+  OrderOption,
+  OrderStatus,
+  OrderSummary,
+  OrderTotals,
+  PagedResult,
+  PlaceOrderRequest,
+} from './types';
 
+// Each list matches any of its values; an empty or missing list doesn't filter.
 export interface OrderFilter {
-  status?: OrderStatus;
-  search?: string; // an order number (matches numbers starting with it) or part of a customer name
-  from?: string;   // yyyy-MM-dd: placed on or after this day
-  to?: string;     // yyyy-MM-dd: placed on or before this day
+  statuses?: OrderStatus[];
+  orderIds?: number[];
+  customerIds?: number[];
+  from?: string; // yyyy-MM-dd: placed on or after this day
+  to?: string;   // yyyy-MM-dd: placed on or before this day
 }
 
 export interface OrderListParams extends OrderFilter {
@@ -13,13 +23,30 @@ export interface OrderListParams extends OrderFilter {
   pageSize: number;
 }
 
-export async function getOrders(params: OrderListParams) {
-  const { data } = await http.get<PagedResult<OrderSummary>>('/orders', { params });
+// The API's names for the filters in the query string.
+const filterQuery = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) => ({
+  status: statuses,
+  order: orderIds,
+  customer: customerIds,
+  from,
+  to,
+});
+
+export async function getOrders({ page, pageSize, ...filter }: OrderListParams) {
+  const { data } = await http.get<PagedResult<OrderSummary>>('/orders', {
+    params: { page, pageSize, ...filterQuery(filter) },
+  });
   return data;
 }
 
 export async function getOrderTotals(filter: OrderFilter) {
-  const { data } = await http.get<OrderTotals>('/orders/totals', { params: filter });
+  const { data } = await http.get<OrderTotals>('/orders/totals', { params: filterQuery(filter) });
+  return data;
+}
+
+// Order numbers that start with `search`; with no search, the newest orders.
+export async function lookupOrders(search: string) {
+  const { data } = await http.get<OrderOption[]>('/orders/lookup', { params: { search: search || undefined } });
   return data;
 }
 

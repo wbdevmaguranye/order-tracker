@@ -1,16 +1,18 @@
 import { getOrder, getOrders, getOrderTotals, type OrderFilter, type OrderListParams } from '../api/orders';
 import { useAsync } from './useAsync';
 
-export function useOrders({ page, pageSize, status, search, from, to }: OrderListParams) {
-  return useAsync(
-    () => getOrders({ page, pageSize, status, search, from, to }),
-    [page, pageSize, status, search, from, to],
-  );
+// The filter as one string, to rerun a request when a filter changes: its lists are new arrays on
+// every render, so they can't be compared as they are.
+const filterKey = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) =>
+  JSON.stringify([statuses, orderIds, customerIds, from, to]);
+
+export function useOrders({ page, pageSize, ...filter }: OrderListParams) {
+  return useAsync(() => getOrders({ page, pageSize, ...filter }), [page, pageSize, filterKey(filter)]);
 }
 
 // Reloads when the filters change, not when the page does: the totals cover every page.
-export function useOrderTotals({ status, search, from, to }: OrderFilter) {
-  return useAsync(() => getOrderTotals({ status, search, from, to }), [status, search, from, to]);
+export function useOrderTotals(filter: OrderFilter) {
+  return useAsync(() => getOrderTotals(filter), [filterKey(filter)]);
 }
 
 export function useOrder(id: number | null) {

@@ -27,6 +27,17 @@ export interface OrderDetail {
   total: number;
 }
 
+// Choices for the order number and customer pick lists.
+export interface OrderOption {
+  id: number;
+  customer: string;
+}
+
+export interface CustomerOption {
+  id: number;
+  name: string;
+}
+
 // Totals over every order that matches the filters, not just one page.
 export interface OrderTotals {
   orders: number;
