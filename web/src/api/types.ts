@@ -32,7 +32,7 @@ export interface OrderStatusChange {
 // added; to null: it was removed.
 export interface OrderEdit {
   id: number;
-  field: 'ShippingAddress' | 'Tracking';
+  field: 'ShippingAddress' | 'Tracking' | 'Lines';
   from: string | null;
   to: string | null;
   changedAt: string;
@@ -74,6 +74,13 @@ export interface OrderDetail {
   trackingNumber: string | null;
   canEditAddress: boolean;        // until it ships, or after if none was given (the API's rules)
   canEditTracking: boolean;       // from picking on, and not once cancelled
+  canEditLines: boolean;          // lines can be added until it ships
+}
+
+// A line to add to an order: the product's price today is used. quantity: 1 to 10,000.
+export interface AddLineRequest {
+  productId: number;
+  quantity: number;
 }
 
 // from: the status the user saw. If the order has moved on since, the API refuses the change (409).
@@ -153,6 +160,7 @@ export interface ProductOption {
   id: number;
   sku: string;
   name: string;
+  price: number;   // today's
 }
 
 // A row of the product list: the product, and its sales in the orders the filters count.

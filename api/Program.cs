@@ -141,6 +141,21 @@ app.MapPut("/orders/{id}/tracking", async (int id, TrackingRequest request, Orde
             _ => throw new UnreachableException(),
         });
 
+// A new line on the order, at the product's price today: until it ships (OrderStatusRules.CanEditLines).
+// It goes in the order's log. Answers with the order.
+app.MapPost("/orders/{id}/lines", async (int id, AddLineRequest request, OrderService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : await service.AddLineAsync(id, request) switch
+        {
+            AddLineResult.Added => Results.Ok(await service.GetByIdAsync(id)),
+            AddLineResult.NotFound => Results.NotFound(),
+            AddLineResult.NotAllowed => Results.Conflict("Lines can be added until an order ships, and not to a cancelled one."),
+            AddLineResult.Moved => Results.Conflict("Someone changed this order's status while you were adding the line: look at it again."),
+            AddLineResult.UnknownProduct => Results.BadRequest($"There's no product {request.ProductId}."),
+            _ => throw new UnreachableException(),
+        });
+
 // The same status change for many orders: the order list's bulk change. Orders that can't change are
 // skipped, and the answer says which and why. (A fixed segment such as "status" wins over /orders/{id}.)
 app.MapPatch("/orders/status", async (BulkStatusChangeRequest request, OrderService service) =>

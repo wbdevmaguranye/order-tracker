@@ -83,7 +83,7 @@ public class ProductService(AppDbContext db)
         return query
             .OrderBy(p => p.Name)
             .Take(limit)
-            .Select(p => new ProductOptionDto(p.Id, p.Sku, p.Name))
+            .Select(p => new ProductOptionDto(p.Id, p.Sku, p.Name, p.Price))
             .ToListAsync();
     }
 

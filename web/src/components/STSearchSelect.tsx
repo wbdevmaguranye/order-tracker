@@ -30,6 +30,7 @@ interface STSearchSelectProps {
   // paste the text into the box as usual.
   parsePaste?: (text: string) => SelectOption[] | null;
   maxChips?: number; // most chosen values shown in the box (fewer if they don't fit); the rest show as "+N"
+  single?: boolean;  // one choice only: picking another replaces it, and the list closes
   inputMode?: 'text' | 'numeric';
   className?: string; // the box's width
 }
@@ -49,6 +50,7 @@ export function STSearchSelect({
   loadOptions,
   parsePaste,
   maxChips = 2,
+  single = false,
   inputMode = 'text',
   className,
 }: STSearchSelectProps) {
@@ -119,8 +121,12 @@ export function STSearchSelect({
     setActive(0);
   }
 
-  const toggle = (o: SelectOption) =>
-    onChange(isSelected(o) ? selected.filter(s => s.value !== o.value) : [...selected, o]);
+  const toggle = (o: SelectOption) => {
+    if (single) {
+      onChange(isSelected(o) ? [] : [o]);
+      close();
+    } else onChange(isSelected(o) ? selected.filter(s => s.value !== o.value) : [...selected, o]);
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     switch (e.key) {

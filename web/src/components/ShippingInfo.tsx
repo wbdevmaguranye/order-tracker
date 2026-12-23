@@ -2,26 +2,28 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../api/http';
 import { setShippingAddress, setTracking } from '../api/orders';
 import type { AddressInput, OrderDetail, TrackingInput } from '../api/types';
-import { card, cardHeading } from '../lib/cards';
 import { cn } from '../lib/cn';
 import { inputClass, labelClass } from '../lib/forms';
-import { addressInput, addressLines, CARRIERS } from '../lib/shipping';
+import { addressInput, addressLines, CARRIERS, trackingPage } from '../lib/shipping';
 import { plainButton, saveButton } from '../lib/statusActions';
 import { CopyButton } from './CopyButton';
+import { Field, FieldSection, FieldSpan, FieldTable, Missing } from './FieldTable';
+import { ExternalLinkIcon } from './icons';
 
-interface ShippingCardProps {
+interface ShippingInfoProps {
   order: OrderDetail;
   onChanged: (order: OrderDetail) => void;   // the order as the API has it after a save
   onStale: () => void;                       // someone changed the order meanwhile: fetch it again
 }
 
 const muted = 'text-gray-500 dark:text-gray-400';
-const action = 'text-sm text-blue-600 hover:underline dark:text-blue-400';
+const action = 'text-sm font-normal text-blue-600 hover:underline dark:text-blue-400';
 
-// Where the order goes, and who's taking it there: the address and the carrier's tracking number, each
-// changed in place. The API's rules say when (canEditAddress: until it ships, or after if none was given;
-// canEditTracking: from picking on), and the page offers a change only then.
-export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
+// Where the order goes, and who's taking it there: the address, the carrier and the tracking number (a
+// link to the carrier's page for the parcel), each changed in place. The API's rules say when
+// (canEditAddress: until it ships, or after if none was given; canEditTracking: from picking on), and the
+// page offers a change only then.
+export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
   const [editing, setEditing] = useState<'address' | 'tracking' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);   // why the last save failed, when the form has gone
 
@@ -44,20 +46,29 @@ export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
     onStale();
   }
 
+  const editTracking = order.canEditTracking && (
+    <button type="button" onClick={() => edit('tracking')} className={action}>
+      {hasTracking ? 'Change' : 'Add tracking'}
+    </button>
+  );
+
   return (
-    <section className={card}>
-      <h2 className={cn(cardHeading, 'font-medium')}>Shipping</h2>
+    <FieldSection title="Shipping">
       {problem && (
         <p role="alert" className="border-b border-gray-200 px-4 py-2.5 text-sm text-red-700 dark:border-gray-800 dark:text-red-300">
           {problem}
         </p>
       )}
-
-      <div className="divide-y divide-gray-200 dark:divide-gray-800">
-        <Part
-          title="Deliver to"
-          actions={
-            editing !== 'address' && (
+      <FieldTable>
+        {editing === 'address' ? (
+          <FieldSpan>
+            <h4 className="mb-3 text-sm font-medium">Deliver to</h4>
+            <AddressForm order={order} onSaved={saved} onStale={stale} onCancel={() => setEditing(null)} />
+          </FieldSpan>
+        ) : (
+          <Field
+            label="Deliver to"
+            actions={
               <>
                 {address && <CopyButton value={addressLines(address, order.customer).join('\n')} label="address" />}
                 {order.canEditAddress && (
@@ -66,65 +77,52 @@ export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
                   </button>
                 )}
               </>
-            )
-          }
-        >
-          {editing === 'address' ? (
-            <AddressForm order={order} onSaved={saved} onStale={stale} onCancel={() => setEditing(null)} />
-          ) : address ? (
-            <address className="text-sm leading-6 not-italic">
-              {addressLines(address, order.customer).map((line, i) => (
-                <span key={i} className="block">
-                  {line}
-                </span>
-              ))}
-            </address>
-          ) : (
-            <p className={cn('text-sm', muted)}>
-              {order.status === 'New' || order.status === 'Picking'
-                ? 'No address yet.'
-                : order.status === 'Cancelled'
-                  ? 'None was given.'
-                  : 'None was recorded.'}
-            </p>
-          )}
-        </Part>
+            }
+          >
+            {address ? (
+              <address className="not-italic">
+                {addressLines(address, order.customer).map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
+              </address>
+            ) : (
+              <Missing>
+                {order.status === 'New' || order.status === 'Picking'
+                  ? 'No address yet.'
+                  : order.status === 'Cancelled'
+                    ? 'None was given.'
+                    : 'None was recorded.'}
+              </Missing>
+            )}
+          </Field>
+        )}
 
-        <Part
-          title="Tracking"
-          actions={
-            editing !== 'tracking' &&
-            order.canEditTracking && (
-              <button type="button" onClick={() => edit('tracking')} className={action}>
-                {hasTracking ? 'Change' : 'Add tracking'}
-              </button>
-            )
-          }
-        >
-          {editing === 'tracking' ? (
+        {editing === 'tracking' ? (
+          <FieldSpan>
+            <h4 className="mb-3 text-sm font-medium">Tracking</h4>
             <TrackingForm order={order} onSaved={saved} onStale={stale} onCancel={() => setEditing(null)} />
-          ) : hasTracking ? (
-            <dl className="space-y-1.5 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className={muted}>Carrier</dt>
-                <dd className="font-medium">{order.carrier ?? <span className={cn('font-normal', muted)}>Not given</span>}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className={muted}>Tracking number</dt>
-                <dd className="flex min-w-0 items-center gap-1 font-medium">
-                  {order.trackingNumber ? (
-                    <>
-                      <span className="truncate font-mono text-xs">{order.trackingNumber}</span>
-                      <CopyButton value={order.trackingNumber} label="tracking number" />
-                    </>
-                  ) : (
-                    <span className={cn('font-normal', muted)}>Not given</span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-          ) : (
-            <p className={cn('text-sm', muted)}>
+          </FieldSpan>
+        ) : hasTracking ? (
+          <>
+            <Field label="Carrier" actions={editTracking}>
+              {order.carrier ?? <Missing>Not given</Missing>}
+            </Field>
+            <Field
+              label="Tracking number"
+              actions={order.trackingNumber && <CopyButton value={order.trackingNumber} label="tracking number" />}
+            >
+              {order.trackingNumber ? (
+                <TrackingNumber carrier={order.carrier} number={order.trackingNumber} />
+              ) : (
+                <Missing>Not given</Missing>
+              )}
+            </Field>
+          </>
+        ) : (
+          <Field label="Tracking" actions={editTracking}>
+            <Missing>
               {order.status === 'New'
                 ? 'Added once picking starts.'
                 : order.status === 'Cancelled'
@@ -132,24 +130,32 @@ export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
                   : order.status === 'Picking'
                     ? 'None yet.'
                     : 'None was given.'}
-            </p>
-          )}
-        </Part>
-      </div>
-    </section>
+            </Missing>
+          </Field>
+        )}
+      </FieldTable>
+    </FieldSection>
   );
 }
 
-// One part of the card: its name and actions on a line, then what it holds.
-function Part({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {
+// The tracking number: a link to the carrier's page for the parcel, opening in a new tab, when the carrier
+// is one we know (lib/shipping); otherwise just the number.
+function TrackingNumber({ carrier, number }: { carrier: string | null; number: string }) {
+  const page = trackingPage(carrier, number);
+  const text = <span className="font-mono text-xs break-all">{number}</span>;
+  if (!page) return text;
   return (
-    <div className="p-4">
-      <div className="mb-2 flex min-h-6 items-center justify-between gap-4">
-        <h3 className={cn('text-sm', muted)}>{title}</h3>
-        <div className="flex items-center gap-2">{actions}</div>
-      </div>
-      {children}
-    </div>
+    <a
+      href={page}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Follow the parcel on ${carrier}’s site`}
+      className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+    >
+      {text}
+      <ExternalLinkIcon className="size-3.5 shrink-0" />
+      <span className="sr-only"> (opens {carrier}’s tracking page in a new tab)</span>
+    </a>
   );
 }
 

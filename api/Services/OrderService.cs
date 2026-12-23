@@ -1,4 +1,5 @@
-﻿using Api.Data;
+﻿using System.Globalization;
+using Api.Data;
 using Api.Dtos;
 using Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -187,6 +188,30 @@ public class OrderService(AppDbContext db)
         SetTracking(order, Input.Clean(request.Carrier), Input.Clean(request.TrackingNumber), DateTime.UtcNow);
         return await SaveAsync() ? OrderEditResult.Changed : OrderEditResult.Moved;
     }
+
+    // A new line on the order, at the product's price today, while OrderStatusRules allow it (until it
+    // ships). The log keeps what was added.
+    public async Task<AddLineResult> AddLineAsync(int id, AddLineRequest request)
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order is null) return AddLineResult.NotFound;
+        if (!OrderStatusRules.CanEditLines(order.Status)) return AddLineResult.NotAllowed;
+
+        var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.ProductId);
+        if (product is null) return AddLineResult.UnknownProduct;
+
+        order.Lines.Add(new OrderLine { ProductId = product.Id, Quantity = request.Quantity, UnitPrice = product.Price });
+        Log(order, OrderEditField.Lines, null,
+            $"{product.Name} ({product.Sku}) × {request.Quantity.ToString("N0", Gbp)} at {product.Price.ToString("C", Gbp)}", DateTime.UtcNow);
+
+        // A new line changes nothing in the order's own row, so on its own the save wouldn't check the
+        // status. Marked as changed (to the same value), the row is updated WHERE Status = the one read:
+        // a line can't be added to an order someone shipped meanwhile.
+        db.Entry(order).Property(o => o.Status).IsModified = true;
+        return await SaveAsync() ? AddLineResult.Added : AddLineResult.Moved;
+    }
+
+    private static readonly CultureInfo Gbp = CultureInfo.GetCultureInfo("en-GB");
 
     private static void SetTracking(Order order, string? carrier, string? trackingNumber, DateTime at)
     {

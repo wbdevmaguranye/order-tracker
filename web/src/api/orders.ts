@@ -1,5 +1,6 @@
 import { http } from './http';
 import type {
+  AddLineRequest,
   AddressInput,
   BulkStatusChangeRequest,
   BulkStatusChangeResult,
@@ -84,6 +85,12 @@ export async function setShippingAddress(id: number, address: AddressInput) {
 // Who delivers it and their tracking number: from picking on. Answers with the order as it is now.
 export async function setTracking(id: number, body: TrackingInput) {
   const { data } = await http.put<OrderDetail>(`/orders/${id}/tracking`, body);
+  return data;
+}
+
+// A new line, at the product's price today: until the order ships. Answers with the order as it is now.
+export async function addOrderLine(id: number, body: AddLineRequest) {
+  const { data } = await http.post<OrderDetail>(`/orders/${id}/lines`, body);
   return data;
 }
 

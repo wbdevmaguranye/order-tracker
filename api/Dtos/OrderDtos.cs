@@ -39,7 +39,20 @@ public record OrderDetailDto(
     // What the page may edit now (OrderStatusRules), so it offers only what will be accepted.
     public bool CanEditAddress => OrderStatusRules.CanEditAddress(Status, ShippingAddress is not null);
     public bool CanEditTracking => OrderStatusRules.CanEditTracking(Status);
+    public bool CanEditLines => OrderStatusRules.CanEditLines(Status);
 }
+
+// A line to add to an order: a product, at today's price, and how many.
+public record AddLineRequest(int ProductId, int Quantity)
+{
+    public const int MaxQuantity = 10_000;
+
+    public string? Validate() =>
+        Quantity is < 1 or > MaxQuantity ? $"The quantity must be from 1 to {MaxQuantity:N0}." : null;
+}
+
+// What became of adding a line. UnknownProduct: no product has that id.
+public enum AddLineResult { Added, NotFound, NotAllowed, Moved, UnknownProduct }
 
 // From: the status the user saw. If the order has moved on since, the change is refused rather than
 // applied to a status they never saw. Note: optional, kept in the history (up to 500 characters).
@@ -167,8 +180,8 @@ public record OrderItemDto(
 // Totals over every item that matches the filters. Units: the quantities added up.
 public record ItemTotalsDto(int LineItems, int Orders, int Units, decimal Value);
 
-// Choices for the product pick list.
-public record ProductOptionDto(int Id, string Sku, string Name);
+// Choices for the product pick list. Price: today's, for adding a line to an order.
+public record ProductOptionDto(int Id, string Sku, string Name, decimal Price);
 
 // The product list's filters: which products (?product=1&product=4), and which orders their sales figures
 // count (status, from, to: the same names and meaning as OrderFilter). With any order filter on, only

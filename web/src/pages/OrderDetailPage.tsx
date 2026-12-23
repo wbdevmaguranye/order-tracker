@@ -1,39 +1,45 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/http';
 import type { CustomerRow, OrderDetail, OrderSummary, PagedResult } from '../api/types';
+import { AddLineForm } from '../components/AddLineForm';
 import { CommandBar } from '../components/CommandBar';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { Field, FieldSection, FieldTable, Missing } from '../components/FieldTable';
+import { PlusIcon } from '../components/icons';
 import { OrderLog } from '../components/OrderLog';
 import { OrderStatusActions } from '../components/OrderStatusActions';
 import { OrderStatusBadge, OrderStatusChip } from '../components/OrderStatusBadge';
 import { OrderTimeline } from '../components/OrderTimeline';
 import { PageTitle, type Crumb } from '../components/PageTitle';
-import { ShippingCard } from '../components/ShippingCard';
-import { TabbedCard } from '../components/Tabs';
+import { ShippingInfo } from '../components/ShippingInfo';
+import { TabbedCard, TabToolbar } from '../components/Tabs';
 import { readBackTo } from '../hooks/useBackTo';
 import { useCustomer } from '../hooks/useCustomers';
 import { useCustomerOrders, useOrder } from '../hooks/useOrders';
-import { card, cardHeading, tableHead } from '../lib/cards';
+import { tableHead } from '../lib/cards';
 import { cn } from '../lib/cn';
 import { formatAgo, formatCount, formatCountOf, formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { customerOrdersPath, orderPath, parseOrderId, productItemsPath } from '../lib/paths';
+import { saveButton } from '../lib/statusActions';
 
 const link = 'text-blue-600 hover:underline dark:text-blue-400';
 const muted = 'text-gray-500 dark:text-gray-400';
 
-// How many of the customer's other orders the page lists.
-const OTHER_ORDERS = 5;
+// How many of the customer's other orders the Related orders tab lists.
+const OTHER_ORDERS = 10;
 
-// The tabs under the order's boxes. The one showing is in the address (?tab=log), so a copied link or a
-// refresh opens it again; with none, the line items.
+// The page's two sets of tabs. The tab showing in each is in the address (?info=related, ?tab=log), so a
+// copied link or a refresh opens them again; with none, each set's first tab.
+type InfoTab = 'order' | 'related';
 type DetailTab = 'lines' | 'log' | 'timeline';
-const readTab = (value: string | null): DetailTab => (value === 'log' || value === 'timeline' ? value : 'lines');
+const readInfoTab = (value: string | null): InfoTab => (value === 'related' ? value : 'order');
+const readDetailTab = (value: string | null): DetailTab => (value === 'log' || value === 'timeline' ? value : 'lines');
 
-// One order: who it's for, a summary and where it's going (shipping) in three boxes along the top; the
-// customer's other orders under them; then tabs with its lines, its log of changes and the timeline of its
-// statuses. Its status changes are on the command bar, where the order list has them.
+// One order, in two tabbed cards. The first: its information (the customer, a summary, where it's going)
+// as tables side by side, and the customer's other orders. The second: its lines, its log of changes and
+// the timeline of its statuses. Its status changes are on the command bar, where the order list has them.
 export function OrderDetailPage() {
   const { id: idParam } = useParams();
   const id = parseOrderId(idParam);
@@ -41,16 +47,17 @@ export function OrderDetailPage() {
   const back = readBackTo(state);
   const { data, error, loading, reload, setData } = useOrder(id);
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = readTab(searchParams.get('tab'));
+  const infoTab = readInfoTab(searchParams.get('info'));
+  const detailTab = readDetailTab(searchParams.get('tab'));
 
-  // In place of the address's tab, so Back leaves the order rather than stepping through its tabs. The
-  // link state goes with it: it's how the breadcrumb knows the list the order was opened from.
-  function selectTab(next: DetailTab) {
+  // A tab chosen goes in place of the address's, so Back leaves the order rather than stepping through its
+  // tabs. The link state goes with it: it's how the breadcrumb knows the list the order was opened from.
+  function choose(key: 'info' | 'tab', value: string, first: string) {
     setSearchParams(
       prev => {
         const params = new URLSearchParams(prev);
-        if (next === 'lines') params.delete('tab');
-        else params.set('tab', next);
+        if (value === first) params.delete(key);
+        else params.set(key, value);
         return params;
       },
       { replace: true, state },
@@ -107,26 +114,39 @@ export function OrderDetailPage() {
       ) : !order ? (
         <p className={muted}>Loading order…</p>
       ) : (
-        <div className="@container mt-1 flex flex-col gap-4">
-          {/* Three across on a wide page, the boxes in a row as tall as the tallest; two, then one, as it narrows. */}
-          <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
-            <CustomerCard
-              order={order}
-              // Only once it's this order's customer: moving to another customer's order, the last one's
-              // details stay in `customer` until theirs come.
-              customer={customer.data?.id === order.customerId ? customer.data : undefined}
-              failed={!!customer.error}
-            />
-            <SummaryCard order={order} />
-            <ShippingCard order={order} onChanged={setData} onStale={reload} />
-          </div>
-
-          <OtherOrdersCard
-            order={order}
-            orders={customerOrders.data}
-            failed={!!customerOrders.error}
-            linkState={state}
-          />
+        <div className="mt-1 flex flex-col gap-4">
+          <TabbedCard
+            label="Order"
+            tabs={[
+              { id: 'order', label: 'Order information' },
+              {
+                id: 'related',
+                label: 'Related orders',
+                // The customer's orders but this one.
+                count: customerOrders.data ? Math.max(customerOrders.data.totalCount - 1, 0) : undefined,
+              },
+            ]}
+            selected={infoTab}
+            onSelect={tab => choose('info', tab, 'order')}
+          >
+            {infoTab === 'order' ? (
+              // Side by side when there's room, each as tall as the tallest; one under another when not.
+              <div className="grid divide-y divide-gray-200 @4xl:grid-cols-3 @4xl:divide-x @4xl:divide-y-0 dark:divide-gray-800">
+                <CustomerInfo
+                  order={order}
+                  // Only once it's this order's customer: moving to another customer's order, the last
+                  // one's details stay in `customer` until theirs come.
+                  customer={customer.data?.id === order.customerId ? customer.data : undefined}
+                  failed={!!customer.error}
+                />
+                <SummaryInfo order={order} />
+                {/* Keyed by order: a form left open doesn't follow you to another order. */}
+                <ShippingInfo key={order.id} order={order} onChanged={setData} onStale={reload} />
+              </div>
+            ) : (
+              <RelatedOrders order={order} orders={customerOrders.data} failed={!!customerOrders.error} linkState={state} />
+            )}
+          </TabbedCard>
 
           <TabbedCard
             label="Order details"
@@ -135,13 +155,28 @@ export function OrderDetailPage() {
               { id: 'log', label: 'Log', count: 1 + order.history.length + order.edits.length },
               { id: 'timeline', label: 'Timeline' },
             ]}
-            selected={tab}
-            onSelect={selectTab}
+            selected={detailTab}
+            onSelect={tab => choose('tab', tab, 'lines')}
           >
-            {tab === 'lines' ? (
-              <LinesTable order={order} />
-            ) : tab === 'log' ? (
-              <OrderLog order={order} />
+            {detailTab === 'lines' ? (
+              <LineItems
+                key={order.id}
+                order={order}
+                onChanged={changed => {
+                  setData(changed);
+                  customer.reload();   // their units bought and revenue have grown
+                }}
+                onStale={reload}
+              />
+            ) : detailTab === 'log' ? (
+              <>
+                <TabToolbar>
+                  <p className={muted}>
+                    {formatCountOf(1 + order.history.length + order.edits.length, 'entry', 'entries')}, newest first.
+                  </p>
+                </TabToolbar>
+                <OrderLog order={order} />
+              </>
             ) : (
               <OrderTimeline order={order} />
             )}
@@ -149,6 +184,74 @@ export function OrderDetailPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Why the order's lines can't change, for the toolbar.
+function cantAddLines(order: OrderDetail) {
+  return order.status === 'Cancelled'
+    ? 'Lines can’t be added to a cancelled order.'
+    : 'Lines can’t be added: this order has shipped.';
+}
+
+interface LineItemsProps {
+  order: OrderDetail;
+  onChanged: (order: OrderDetail) => void;   // a line was added: the order as the API has it now
+  onStale: () => void;                       // the order changed meanwhile: fetch it again
+}
+
+// The order's lines, with a toolbar above them: Add line item opens a form in its place (until the order
+// ships, when the button stays, greyed out, with the reason beside it).
+function LineItems({ order, onChanged, onStale }: LineItemsProps) {
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);   // why the last add failed, once its form has gone
+
+  return (
+    <>
+      <TabToolbar>
+        {adding ? (
+          <AddLineForm
+            order={order}
+            onAdded={changed => {
+              setAdding(false);
+              onChanged(changed);
+            }}
+            onStale={message => {
+              setAdding(false);
+              setProblem(message);
+              onStale();
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <>
+            {problem ? (
+              <p role="alert" className="text-red-700 dark:text-red-300">
+                {problem}
+              </p>
+            ) : (
+              <p className={muted}>
+                {order.canEditLines ? 'Lines can be added until the order ships.' : cantAddLines(order)}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={!order.canEditLines}
+              title={order.canEditLines ? 'Add a product to this order' : cantAddLines(order)}
+              onClick={() => {
+                setProblem(null);
+                setAdding(true);
+              }}
+              className={cn(saveButton, 'inline-flex items-center gap-1.5')}
+            >
+              <PlusIcon className="size-4" aria-hidden />
+              Add line item
+            </button>
+          </>
+        )}
+      </TabToolbar>
+      <LinesTable order={order} />
+    </>
   );
 }
 
@@ -212,33 +315,38 @@ function LinesTable({ order }: { order: OrderDetail }) {
   );
 }
 
-interface OtherOrdersCardProps {
+interface RelatedOrdersProps {
   order: OrderDetail;
   orders: PagedResult<OrderSummary> | null | undefined;   // the customer's latest orders, this one among them
   failed: boolean;
   linkState: unknown;   // passed on, so an order opened from here goes back to the same list
 }
 
-// The customer's latest orders besides this one, with a link to all of them on the order list.
-function OtherOrdersCard({ order, orders, failed, linkState }: OtherOrdersCardProps) {
+// The customer's latest orders besides this one, as a table, with a link to all of them on the order list.
+function RelatedOrders({ order, orders, failed, linkState }: RelatedOrdersProps) {
   const others = orders?.items.filter(o => o.id !== order.id).slice(0, OTHER_ORDERS);
+  const otherCount = orders ? Math.max(orders.totalCount - 1, 0) : 0;
   return (
-    <section className={cn(card, 'overflow-x-auto')}>
-      <div className={cardHeading}>
-        <h2 className="font-medium">Other orders from {order.customer}</h2>
+    <>
+      <TabToolbar>
+        <p className={muted}>
+          {!others
+            ? failed
+              ? 'Couldn’t load their other orders: try Refresh.'
+              : 'Loading…'
+            : others.length === 0
+              ? `This is ${order.customer}’s only order.`
+              : otherCount > others.length
+                ? `${order.customer}’s latest ${others.length} other orders, of ${formatCount(otherCount)}, newest first.`
+                : `${order.customer}’s other orders, newest first.`}
+        </p>
         {orders && orders.totalCount > 1 && (
-          <Link to={customerOrdersPath(order.customerId, {})} className={cn(link, 'text-sm')}>
-            See all {formatCountOf(orders.totalCount, 'order', 'orders')}
+          <Link to={customerOrdersPath(order.customerId, {})} className={link}>
+            All {formatCountOf(orders.totalCount, 'order', 'orders')} on the order list
           </Link>
         )}
-      </div>
-      {!others ? (
-        <p className={cn('px-4 py-4 text-sm', muted)}>
-          {failed ? 'Couldn’t load their other orders: try Refresh.' : 'Loading…'}
-        </p>
-      ) : others.length === 0 ? (
-        <p className={cn('px-4 py-4 text-sm', muted)}>This is their only order.</p>
-      ) : (
+      </TabToolbar>
+      {others && others.length > 0 && (
         <table className="min-w-full text-sm">
           <thead className={tableHead}>
             <tr>
@@ -268,102 +376,84 @@ function OtherOrdersCard({ order, orders, failed, linkState }: OtherOrdersCardPr
           </tbody>
         </table>
       )}
-    </section>
+    </>
   );
 }
 
 // The order at a glance: when it was placed, when its status last changed, how much is in it.
-function SummaryCard({ order }: { order: OrderDetail }) {
+function SummaryInfo({ order }: { order: OrderDetail }) {
   const units = order.lines.reduce((n, l) => n + l.quantity, 0);
   const last = order.history.at(-1);
   // The last recorded change, if it's the one that led to the status now; a status reached before
   // history was kept has no date.
   const changedAt = last?.to === order.status ? last.changedAt : undefined;
   return (
-    <section className={card}>
-      <h2 className={cn(cardHeading, 'font-medium')}>Summary</h2>
-      <dl className="space-y-2 p-4 text-sm">
-        <Row label="Placed" value={formatDateTime(order.placedAt)} sub={formatAgo(order.placedAt)} />
+    <FieldSection title="Summary">
+      <FieldTable>
+        <Field label="Placed" sub={formatAgo(order.placedAt)}>
+          {formatDateTime(order.placedAt)}
+        </Field>
         {order.status !== 'New' && (
-          <Row
-            label={`${order.status} since`}
-            value={changedAt ? formatDateTime(changedAt) : 'Not recorded'}
-            sub={changedAt && formatAgo(changedAt)}
-          />
+          <Field label={`${order.status} since`} sub={changedAt && formatAgo(changedAt)}>
+            {changedAt ? formatDateTime(changedAt) : <Missing>Not recorded</Missing>}
+          </Field>
         )}
-        <Row label="Lines" value={formatCount(order.lines.length)} />
-        <Row label="Units" value={formatCount(units)} />
-        <Row label="Total" value={formatMoney(order.total)} />
-        {order.note && <Row label="Note" value={order.note} />}
-      </dl>
-    </section>
+        <Field label="Lines">{formatCount(order.lines.length)}</Field>
+        <Field label="Units">{formatCount(units)}</Field>
+        <Field label="Total">{formatMoney(order.total)}</Field>
+        {order.note && <Field label="Note">{order.note}</Field>}
+      </FieldTable>
+    </FieldSection>
   );
 }
 
 // Who placed the order, how to reach them, and what they've ordered in all (the customer list's figures).
-function CustomerCard({ order, customer, failed }: { order: OrderDetail; customer: CustomerRow | undefined; failed: boolean }) {
+function CustomerInfo({ order, customer, failed }: { order: OrderDetail; customer: CustomerRow | undefined; failed: boolean }) {
   return (
-    <section className={card}>
-      <div className={cardHeading}>
-        <h2 className="font-medium">Customer</h2>
+    <FieldSection
+      title="Customer"
+      aside={
         <Link to={customerOrdersPath(order.customerId, {})} className={cn(link, 'text-sm')}>
           Their orders
         </Link>
-      </div>
-      <div className="space-y-3 p-4 text-sm">
-        <p className="font-medium">{order.customer}</p>
+      }
+    >
+      <FieldTable>
+        <Field label="Name">{order.customer}</Field>
         {!customer ? (
-          <p className={muted}>{failed ? 'Couldn’t load their details: try Refresh.' : 'Loading…'}</p>
+          <Field label="Details">
+            <Missing>{failed ? 'Couldn’t load their details: try Refresh.' : 'Loading…'}</Missing>
+          </Field>
         ) : (
           <>
-            <dl className="space-y-2">
-              <Contact label="Email" value={customer.email} href={customer.email && `mailto:${customer.email}`} />
-              <Contact label="Phone" value={customer.phone} href={customer.phone && `tel:${customer.phone}`} />
-            </dl>
-            <dl className="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-800">
-              <Row label="Orders" value={formatCount(customer.orders)} />
-              <Row label="Units bought" value={formatCount(customer.units)} />
-              <Row label="Revenue" value={formatMoney(customer.revenue)} />
-              {customer.lastOrderedAt && (
-                <Row label="Last order" value={formatDate(customer.lastOrderedAt)} sub={formatAgo(customer.lastOrderedAt)} />
-              )}
-            </dl>
+            <Contact label="Email" value={customer.email} href={customer.email && `mailto:${customer.email}`} />
+            <Contact label="Phone" value={customer.phone} href={customer.phone && `tel:${customer.phone}`} />
+            <Field label="Orders">{formatCount(customer.orders)}</Field>
+            <Field label="Units bought">{formatCount(customer.units)}</Field>
+            <Field label="Revenue">{formatMoney(customer.revenue)}</Field>
+            {customer.lastOrderedAt && (
+              <Field label="Last order" sub={formatAgo(customer.lastOrderedAt)}>
+                {formatDate(customer.lastOrderedAt)}
+              </Field>
+            )}
           </>
         )}
-      </div>
-    </section>
+      </FieldTable>
+    </FieldSection>
   );
 }
 
 // A way to reach the customer: a link that starts an email or a call, with a copy button.
 function Contact({ label, value, href }: { label: string; value: string | null; href: string | null }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className={muted}>{label}</dt>
-      <dd className="flex min-w-0 items-center gap-1">
-        {value && href ? (
-          <>
-            <a href={href} className={cn(link, 'truncate')}>
-              {value}
-            </a>
-            <CopyButton value={value} label={label.toLowerCase()} />
-          </>
-        ) : (
-          <span className={muted}>Not given</span>
-        )}
-      </dd>
-    </div>
-  );
-}
-
-function Row({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className={muted}>{label}</dt>
-      <dd className="text-right">
-        <span className="font-medium">{value}</span>
-        {sub && <span className={cn('block text-xs', muted)}>{sub}</span>}
-      </dd>
-    </div>
+    <Field label={label} actions={value && <CopyButton value={value} label={label.toLowerCase()} />}>
+      {value && href ? (
+        <a href={href} title={value} className={cn(link, 'block truncate font-normal')}>
+          {value}
+        </a>
+      ) : (
+        <Missing>Not given</Missing>
+      )}
+    </Field>
   );
 }

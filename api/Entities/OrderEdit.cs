@@ -1,7 +1,7 @@
 namespace Api.Entities;
 
-// A change to an order's details (its shipping address, its carrier and tracking number): what it read
-// before and after, and when, for the order's log. Written by OrderService in the same save as the change,
+// A change to an order's details (its shipping address, its carrier and tracking number, a line added):
+// what it read before and after, and when, for the order's log. Written by OrderService in the same save as the change,
 // and never edited. The values are kept as text, as they read at the time. Status changes have their own
 // record (OrderStatusChange). Who made the change comes with logins.
 public class OrderEdit
@@ -16,4 +16,5 @@ public class OrderEdit
     public DateTime ChangedAt { get; set; }
 }
 
-public enum OrderEditField { ShippingAddress, Tracking }
+// Kept as text (OrderEdits.Field), so a new one needs no migration.
+public enum OrderEditField { ShippingAddress, Tracking, Lines }

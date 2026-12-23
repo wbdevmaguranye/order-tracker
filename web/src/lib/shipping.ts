@@ -1,7 +1,29 @@
 import type { Address, AddressInput } from '../api/types';
 
+// Each carrier's own tracking page for a parcel. Carriers change these now and then: these were their
+// published formats in October 2026. (Yodel's sends on to InPost, who deliver for them now.)
+const TRACKING_PAGES: Record<string, (n: string) => string> = {
+  'Royal Mail': n => `https://www.royalmail.com/track-your-item#/tracking-results/${n}`,
+  Parcelforce: n => `https://www.parcelforce.com/track-trace?trackNumber=${n}`,
+  DPD: n => `https://track.dpd.co.uk/parcels/${n}`,
+  DHL: n => `https://www.dhl.com/gb-en/home/tracking.html?tracking-id=${n}&submit=1`,
+  UPS: n => `https://www.ups.com/track?tracknum=${n}`,
+  FedEx: n => `https://www.fedex.com/fedextrack/?trknbr=${n}`,
+  Evri: n => `https://www.evri.com/track/parcel/${n}/details`,
+  Yodel: n => `https://www.yodel.co.uk/tracking/${n}`,
+};
+
 // Carriers to suggest in the carrier box (any other name can be typed).
-export const CARRIERS = ['Royal Mail', 'Parcelforce', 'DPD', 'DHL', 'UPS', 'FedEx', 'Evri', 'Yodel'];
+export const CARRIERS = Object.keys(TRACKING_PAGES);
+
+// The carrier's page for following the parcel, or null for a carrier we don't know (any name can be
+// typed). The carrier's name is matched without regard to case or spaces: "royal mail", "RoyalMail".
+export function trackingPage(carrier: string | null, trackingNumber: string | null): string | null {
+  if (!carrier || !trackingNumber) return null;
+  const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+  const name = CARRIERS.find(c => squash(c) === squash(carrier));
+  return name ? TRACKING_PAGES[name](encodeURIComponent(trackingNumber)) : null;
+}
 
 // The country a new address starts with.
 export const DEFAULT_COUNTRY = 'United Kingdom';

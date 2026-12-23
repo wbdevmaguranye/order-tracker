@@ -45,7 +45,9 @@ export function TabbedCard<Id extends string>({ label, tabs, selected, onSelect,
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="flex gap-1 border-b border-gray-200 px-2 dark:border-gray-800"
+        // A shaded strip, the selected tab white like the content it opens: the tabs, any toolbar under them
+        // and a table's header row each read as their own layer.
+        className="flex gap-1 rounded-t-lg border-b border-gray-200 bg-gray-50 px-2 pt-1 dark:border-gray-800 dark:bg-gray-950/50"
       >
         {tabs.map(tab => {
           const isSelected = tab.id === selected;
@@ -60,10 +62,10 @@ export function TabbedCard<Id extends string>({ label, tabs, selected, onSelect,
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelect(tab.id)}
               className={cn(
-                '-mb-px inline-flex h-12 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap',
-                'focus-visible:rounded-t-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500',
+                '-mb-px inline-flex h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm font-medium whitespace-nowrap',
+                'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500',
                 isSelected
-                  ? 'border-orange-500 text-gray-900 dark:border-orange-400 dark:text-gray-100'
+                  ? 'border-orange-500 bg-white text-gray-900 dark:border-orange-400 dark:bg-gray-900 dark:text-gray-100'
                   : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800 dark:text-gray-400 dark:hover:border-gray-600 dark:hover:text-gray-200',
               )}
             >
@@ -74,7 +76,7 @@ export function TabbedCard<Id extends string>({ label, tabs, selected, onSelect,
                     'rounded-full px-1.5 text-xs leading-5 tabular-nums',
                     isSelected
                       ? 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+                      : 'bg-gray-200/70 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
                   )}
                 >
                   {formatCount(tab.count)}
@@ -95,5 +97,15 @@ export function TabbedCard<Id extends string>({ label, tabs, selected, onSelect,
         {children}
       </div>
     </section>
+  );
+}
+
+// A bar at the top of a tab's content, between the tabs and its table: what the table holds on the
+// left, what can be done to it (Add line item) on the right.
+export function TabToolbar({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-200 px-4 py-2.5 text-sm dark:border-gray-800">
+      {children}
+    </div>
   );
 }
