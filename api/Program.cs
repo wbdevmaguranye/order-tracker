@@ -17,6 +17,8 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 
 builder.Services.AddScoped<OrderService>();   // was AddSingleton: it now holds a scoped DbContext
 builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<OrderItemService>();
+builder.Services.AddScoped<ProductService>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -54,6 +56,17 @@ app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 
 
 app.MapGet("/customers", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
+
+app.MapGet("/products", (ProductService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
+    service.FindAsync(search, ids, limit));
+
+// The item list: one row per order line. The order list's filters, plus product: see ItemFilter.
+// (A fixed segment such as "items" wins over /orders/{id}.)
+app.MapGet("/orders/items", (OrderItemService service, [AsParameters] ItemFilter filter, int page = 1, int pageSize = 20) =>
+    service.GetPageAsync(page, pageSize, filter));
+
+app.MapGet("/orders/items/totals", (OrderItemService service, [AsParameters] ItemFilter filter) =>
+    service.GetTotalsAsync(filter));
 
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());

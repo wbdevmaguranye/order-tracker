@@ -63,9 +63,9 @@ public class OrderService(AppDbContext db)
         return query.Take(limit).Select(o => new OrderOptionDto(o.Id, o.Customer.Name)).ToListAsync();
     }
 
-    // The order list's filters, shared by the list and its totals so the two always agree.
-    // Each list filter matches any of its values: status New or Cancelled, order 11003 or 9887.
-    private static IQueryable<Order> Filter(IQueryable<Order> query, OrderFilter filter)
+    // The order list's filters, shared by the list, its totals and the item list (OrderItemService), so
+    // they always agree. Each list filter matches any of its values: status New or Cancelled, order 11003 or 9887.
+    internal static IQueryable<Order> Filter(IQueryable<Order> query, OrderFilter filter)
     {
         if (filter.Statuses is { Length: > 0 } statuses)
             query = query.Where(o => statuses.Contains(o.Status));   // uses IX_Orders_Status

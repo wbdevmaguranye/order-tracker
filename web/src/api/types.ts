@@ -46,6 +46,34 @@ export interface OrderTotals {
   value: number;
 }
 
+// One line of an order, with its order's details: a row of the item list.
+export interface OrderItem {
+  id: number;
+  orderId: number;
+  customer: string;
+  status: OrderStatus;
+  placedAt: string;
+  product: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+// Totals over every item that matches the filters. units: the quantities added up.
+export interface ItemTotals {
+  lineItems: number;
+  orders: number;
+  units: number;
+  value: number;
+}
+
+export interface ProductOption {
+  id: number;
+  sku: string;
+  name: string;
+}
+
 export interface PagedResult<T> {
   items: T[];
   page: number;

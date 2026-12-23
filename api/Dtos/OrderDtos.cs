@@ -34,6 +34,30 @@ public record CustomerOptionDto(int Id, string Name);
 // Totals over every order that matches the filters, not just one page.
 public record OrderTotalsDto(int Orders, int Customers, int LineItems, decimal Value);
 
+// The item list's filters: the order list's filters, applied to each item's order, plus products
+// (?product=1&product=4). Same query names as OrderFilter, so a link can move between the two lists.
+public record ItemFilter(
+    [FromQuery(Name = "status")] OrderStatus[]? Statuses,
+    [FromQuery(Name = "order")] int[]? OrderIds,
+    [FromQuery(Name = "customer")] int[]? CustomerIds,
+    DateOnly? From,
+    DateOnly? To,
+    [FromQuery(Name = "product")] int[]? ProductIds)
+{
+    public OrderFilter ToOrderFilter() => new(Statuses, OrderIds, CustomerIds, From, To);
+}
+
+// One line of an order, with its order's details, for the item list.
+public record OrderItemDto(
+    int Id, int OrderId, string Customer, OrderStatus Status, DateTime PlacedAt,
+    string Product, string Sku, int Quantity, decimal UnitPrice, decimal Total);
+
+// Totals over every item that matches the filters. Units: the quantities added up.
+public record ItemTotalsDto(int LineItems, int Orders, int Units, decimal Value);
+
+// Choices for the product pick list.
+public record ProductOptionDto(int Id, string Sku, string Name);
+
 public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
