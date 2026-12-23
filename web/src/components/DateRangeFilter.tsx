@@ -8,7 +8,7 @@ interface DateRangeFilterProps {
 }
 
 const inputClass =
-  'rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
+  'h-7 rounded-md border border-gray-300 bg-white px-2 py-0 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
 
 // Two date boxes, from and to, both days included. Each limits the other in its calendar, so the
 // range can't be picked backwards.

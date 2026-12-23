@@ -200,7 +200,7 @@ export function STSearchSelect({
     <div ref={rootRef} className={cn('relative', className)}>
       <div
         onMouseDown={onBoxMouseDown}
-        className="flex min-h-[34px] w-full cursor-text items-center gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-1 text-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900"
+        className="flex min-h-7 w-full cursor-text items-center gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-0.5 text-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900"
       >
         {/* The chips and the typing space; the clear button and chevron stay outside it, so they never get pushed out of the box. */}
         <div ref={chipsRef} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-clip">
@@ -247,7 +247,7 @@ export function STSearchSelect({
             }}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
-            className="w-full min-w-6 flex-1 bg-transparent px-1 py-0.5 text-gray-900 outline-none placeholder:text-gray-500 dark:text-gray-100 dark:placeholder:text-gray-400"
+            className="h-5 w-full min-w-6 flex-1 bg-transparent px-1 py-0 text-gray-900 outline-none placeholder:text-gray-500 dark:text-gray-100 dark:placeholder:text-gray-400"
           />
         </div>
 

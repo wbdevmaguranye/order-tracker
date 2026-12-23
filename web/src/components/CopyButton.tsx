@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCopy } from '../hooks/useCopy';
 import { cn } from '../lib/cn';
 import { CheckIcon, CopyIcon } from './icons';
 
@@ -10,22 +10,7 @@ interface CopyButtonProps {
 
 // A small button that copies a value to the clipboard, then shows a tick for a moment.
 export function CopyButton({ value, label, className }: CopyButtonProps) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setState('copied');
-    } catch {
-      setState('failed'); // no clipboard access, e.g. on a page not served over https
-    }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState('idle'), 1500);
-  };
-
+  const { state, copy } = useCopy();
   const message = state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : `Copy ${label}`;
 
   return (
@@ -36,7 +21,7 @@ export function CopyButton({ value, label, className }: CopyButtonProps) {
       // The button sits in a clickable table row: its clicks must not select or open the row.
       onClick={e => {
         e.stopPropagation();
-        void copy();
+        void copy(value);
       }}
       onDoubleClick={e => e.stopPropagation()}
       className={cn(

@@ -6,7 +6,6 @@ import { ListPage } from '../components/ListPage';
 import { Pagination } from '../components/Pagination';
 import { useItems, useItemTotals } from '../hooks/useItems';
 import { hasOrderFilter, noOrderFilter, parseIds, readOrderFilter, useListParams } from '../hooks/useListParams';
-import { formatCountOf } from '../lib/format';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
@@ -28,8 +27,12 @@ export function ItemsPage() {
 
   return (
     <ListPage
-      title="Order items"
-      count={data && formatCountOf(data.totalCount, 'item', 'items')}
+      crumbs={[{ label: 'Orders', to: '/orders' }, { label: 'Items' }]}
+      onRefresh={() => {
+        reload();
+        totals.reload();
+      }}
+      refreshing={loading || totals.loading}
       filters={
         <>
           <ProductFilterField productIds={productIds} setFilters={setFilters} />

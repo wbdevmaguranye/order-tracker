@@ -73,9 +73,10 @@ export function AppLayout() {
     <div className="flex h-dvh overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
       {/* The sidebar is controls, not content: its text can't be selected. */}
       <aside className="flex w-56 shrink-0 flex-col border-r border-gray-200 bg-white select-none dark:border-gray-800 dark:bg-gray-900">
-        <div className="px-5 py-5 text-lg font-semibold tracking-tight">Order Tracker</div>
+        {/* As tall as a page's command bar, so the name sits level with its commands. */}
+        <div className="flex h-12 shrink-0 items-center px-5 text-lg font-semibold tracking-tight">Order Tracker</div>
 
-        <nav className="flex-1 space-y-1 px-3" aria-label="Main">
+        <nav className="flex-1 space-y-1 px-3 pt-4" aria-label="Main">
           {navItems.map(item =>
             item.children ? (
               <NavGroup key={item.to} {...item} />

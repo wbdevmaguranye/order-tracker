@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getMatchingOrders } from '../api/orders';
 import type { SelectedOrder } from '../api/types';
-import { BulkStatusBar } from '../components/BulkStatusBar';
+import { BulkOutcomeNotice, BulkStatusCommands, type BulkOutcome } from '../components/BulkStatusCommands';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ClearFiltersButton, OrderFilterFields } from '../components/ListFilters';
 import { ListPage } from '../components/ListPage';
@@ -10,7 +10,6 @@ import { OrderTotalsBar } from '../components/OrderTotalsBar';
 import { Pagination } from '../components/Pagination';
 import { hasOrderFilter, noOrderFilter, readOrderFilter, useListParams } from '../hooks/useListParams';
 import { filterKey, useOrders, useOrderTotals } from '../hooks/useOrders';
-import { formatCountOf } from '../lib/format';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
@@ -59,10 +58,35 @@ export function OrdersPage() {
     setCheckedOrders(listFilter, await getMatchingOrders(filter));
   }
 
+  // What the last bulk change did, under the command bar. A new selection replaces it.
+  const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
+  if (checkedOrders.length > 0 && outcome) setOutcome(null);
+
   return (
     <ListPage
-      title="Orders"
-      count={data && formatCountOf(data.totalCount, 'order', 'orders')}
+      crumbs={[{ label: 'Orders' }, { label: 'List' }]}
+      onRefresh={() => {
+        reload();
+        totals.reload();
+      }}
+      refreshing={loading || totals.loading}
+      commands={
+        <BulkStatusCommands
+          orders={checkedOrders}
+          elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
+          matching={data?.totalCount}
+          pageAllTicked={pageAllTicked}
+          onSelectAll={selectAllMatching}
+          onClear={() => setCheckedOrders(listFilter, [])}
+          onChanged={result => {
+            setCheckedOrders(listFilter, []);
+            setOutcome(result);
+            reload();
+            totals.reload();
+          }}
+        />
+      }
+      notice={outcome && <BulkOutcomeNotice {...outcome} onDismiss={() => setOutcome(null)} />}
       filters={
         <>
           <OrderFilterFields filter={filter} setFilters={setFilters} />
@@ -71,20 +95,6 @@ export function OrdersPage() {
       }
       footer={
         <>
-          {/* Above the totals, so it grows the footer upwards: the rows don't move when it appears. */}
-          <BulkStatusBar
-            orders={checkedOrders}
-            elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
-            matching={data?.totalCount}
-            pageAllTicked={pageAllTicked}
-            onSelectAll={selectAllMatching}
-            onClear={() => setCheckedOrders(listFilter, [])}
-            onChanged={() => {
-              setCheckedOrders(listFilter, []);
-              reload();
-              totals.reload();
-            }}
-          />
           <OrderTotalsBar totals={totals.data} filtered={filtered} busy={totals.loading} />
           {/* Shown even for a single page ("Page 1 of 1"), so the totals don't drop into its space. */}
           {data && <Pagination page={data.page} totalPages={Math.max(data.totalPages, 1)} onPageChange={setPage} />}

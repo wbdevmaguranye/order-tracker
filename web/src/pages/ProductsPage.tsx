@@ -7,7 +7,6 @@ import { ProductsTable } from '../components/ProductsTable';
 import { ProductTotalsBar } from '../components/ProductTotalsBar';
 import { parseIds, readOrderFilter, useListParams } from '../hooks/useListParams';
 import { useProducts, useProductTotals } from '../hooks/useProducts';
-import { formatCountOf } from '../lib/format';
 import { productItemsPath } from '../lib/paths';
 import { useUiStore } from '../stores/uiStore';
 
@@ -32,8 +31,12 @@ export function ProductsPage() {
 
   return (
     <ListPage
-      title="Products"
-      count={data && formatCountOf(data.totalCount, 'product', 'products')}
+      crumbs={[{ label: 'Products' }, { label: 'List' }]}
+      onRefresh={() => {
+        reload();
+        totals.reload();
+      }}
+      refreshing={loading || totals.loading}
       filters={
         <>
           <ProductFilterField productIds={productIds} setFilters={setFilters} />

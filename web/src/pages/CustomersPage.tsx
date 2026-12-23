@@ -7,7 +7,6 @@ import { ListPage } from '../components/ListPage';
 import { Pagination } from '../components/Pagination';
 import { useCustomers, useCustomerTotals } from '../hooks/useCustomers';
 import { readOrderFilter, useListParams } from '../hooks/useListParams';
-import { formatCountOf } from '../lib/format';
 import { customerOrdersPath } from '../lib/paths';
 import { useUiStore } from '../stores/uiStore';
 
@@ -31,8 +30,12 @@ export function CustomersPage() {
 
   return (
     <ListPage
-      title="Customers"
-      count={data && formatCountOf(data.totalCount, 'customer', 'customers')}
+      crumbs={[{ label: 'Customers' }, { label: 'List' }]}
+      onRefresh={() => {
+        reload();
+        totals.reload();
+      }}
+      refreshing={loading || totals.loading}
       filters={
         <>
           <CustomerFilterField customerIds={customerIds} setFilters={setFilters} />

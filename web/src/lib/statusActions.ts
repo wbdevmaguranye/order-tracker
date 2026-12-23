@@ -1,4 +1,6 @@
+import type { ReactElement, SVGProps } from 'react';
 import type { OrderStatus } from '../api/types';
+import { BanIcon, CircleCheckIcon, PickListIcon, TruckIcon, UndoIcon } from '../components/icons';
 import { cn } from './cn';
 
 // What a status change is called on its button (one order; the list's bulk bar says "Cancel orders").
@@ -27,3 +29,12 @@ export const statusButton = (to: OrderStatus) => cn(button, to === 'Cancelled' ?
 
 // A button that changes nothing, such as Back.
 export const plainButton = cn(button, plain);
+
+// The icon for a change to each status.
+export const actionIcon: Record<OrderStatus, (props: SVGProps<SVGSVGElement>) => ReactElement> = {
+  New: UndoIcon,
+  Picking: PickListIcon,
+  Shipped: TruckIcon,
+  Delivered: CircleCheckIcon,
+  Cancelled: BanIcon,
+};
