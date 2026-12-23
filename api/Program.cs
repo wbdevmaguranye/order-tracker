@@ -156,6 +156,16 @@ app.MapPost("/orders/{id}/lines", async (int id, AddLineRequest request, OrderSe
             _ => throw new UnreachableException(),
         });
 
+// A new quantity for a line, at the price it was added at; or the line taken off. Until the order ships,
+// as for adding, and never its last line. Both go in the order's log. Each answers with the order.
+app.MapPatch("/orders/{id}/lines/{lineId}", async (int id, int lineId, ChangeLineRequest request, OrderService service) =>
+    request.Validate() is { } problem
+        ? Results.BadRequest(problem)
+        : await LineEdited(id, lineId, await service.ChangeLineAsync(id, lineId, request), service));
+
+app.MapDelete("/orders/{id}/lines/{lineId}", async (int id, int lineId, OrderService service) =>
+    await LineEdited(id, lineId, await service.RemoveLineAsync(id, lineId), service));
+
 // The same status change for many orders: the order list's bulk change. Orders that can't change are
 // skipped, and the answer says which and why. (A fixed segment such as "status" wins over /orders/{id}.)
 app.MapPatch("/orders/status", async (BulkStatusChangeRequest request, OrderService service) =>
@@ -172,3 +182,15 @@ app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =
             : Results.BadRequest("Unknown customer or product"));
 
 app.Run();
+
+// The answer to changing or removing a line: the order as it is now, or why the line was left as it was.
+static async Task<IResult> LineEdited(int id, int lineId, LineEditResult result, OrderService service) => result switch
+{
+    LineEditResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
+    LineEditResult.NotFound => Results.NotFound(),
+    LineEditResult.LineNotFound => Results.NotFound($"Order {id} has no line {lineId}: someone may have removed it. Look at the order again."),
+    LineEditResult.NotAllowed => Results.Conflict("Lines can be changed until an order ships, and not on a cancelled one."),
+    LineEditResult.Moved => Results.Conflict("Someone changed this order's status while you were changing its lines: look at it again."),
+    LineEditResult.LastLine => Results.Conflict("An order needs at least one line. To drop everything, cancel the order."),
+    _ => throw new UnreachableException(),
+};

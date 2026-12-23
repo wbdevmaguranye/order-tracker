@@ -16,8 +16,9 @@ public record OrderStatusRowDto(int Id, OrderStatus Status)
     public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
 }
 
-// ProductId and Sku: to link a line to the product's other sales, and for picking.
-public record OrderLineDto(int ProductId, string Product, string Sku, int Quantity, decimal UnitPrice);
+// Id: to change or remove the line. ProductId and Sku: to link a line to the product's other sales, and
+// for picking.
+public record OrderLineDto(int Id, int ProductId, string Product, string Sku, int Quantity, decimal UnitPrice);
 
 public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, DateTime ChangedAt, string? Note);
 
@@ -47,12 +48,24 @@ public record AddLineRequest(int ProductId, int Quantity)
 {
     public const int MaxQuantity = 10_000;
 
-    public string? Validate() =>
-        Quantity is < 1 or > MaxQuantity ? $"The quantity must be from 1 to {MaxQuantity:N0}." : null;
+    public string? Validate() => CheckQuantity(Quantity);
+
+    public static string? CheckQuantity(int quantity) =>
+        quantity is < 1 or > MaxQuantity ? $"The quantity must be from 1 to {MaxQuantity:N0}." : null;
 }
 
 // What became of adding a line. UnknownProduct: no product has that id.
 public enum AddLineResult { Added, NotFound, NotAllowed, Moved, UnknownProduct }
+
+// A new quantity for a line. The line keeps the price it was added at.
+public record ChangeLineRequest(int Quantity)
+{
+    public string? Validate() => AddLineRequest.CheckQuantity(Quantity);
+}
+
+// What became of changing or removing a line. LineNotFound: the order has no such line (someone removed
+// it). LastLine: it's the order's only line, and an order needs one (cancel it instead).
+public enum LineEditResult { Changed, NotFound, LineNotFound, NotAllowed, Moved, LastLine }
 
 // From: the status the user saw. If the order has moved on since, the change is refused rather than
 // applied to a status they never saw. Note: optional, kept in the history (up to 500 characters).

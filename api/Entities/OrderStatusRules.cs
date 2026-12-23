@@ -25,7 +25,8 @@ public static class OrderStatusRules
         status is OrderStatus.New or OrderStatus.Picking
         || (!hasAddress && status is OrderStatus.Shipped or OrderStatus.Delivered);
 
-    // Lines can be added until the order ships: while it's being picked, the picker adds what's new.
+    // Lines can be added, changed and removed until the order ships: while it's being picked, the picker
+    // works from the lines as they are now.
     public static bool CanEditLines(OrderStatus status) => status is OrderStatus.New or OrderStatus.Picking;
 
     // The carrier and tracking number can be given from picking on (a label is often printed while

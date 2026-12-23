@@ -13,6 +13,7 @@ export interface OrderSummary {
 }
 
 export interface OrderLine {
+  id: number;          // to change or remove it
   productId: number;
   product: string;
   sku: string;
@@ -80,6 +81,11 @@ export interface OrderDetail {
 // A line to add to an order: the product's price today is used. quantity: 1 to 10,000.
 export interface AddLineRequest {
   productId: number;
+  quantity: number;
+}
+
+// A new quantity for a line, which keeps the price it was added at. quantity: 1 to 10,000.
+export interface ChangeLineRequest {
   quantity: number;
 }
 

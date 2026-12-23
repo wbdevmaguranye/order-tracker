@@ -4,6 +4,7 @@ import type {
   AddressInput,
   BulkStatusChangeRequest,
   BulkStatusChangeResult,
+  ChangeLineRequest,
   ChangeStatusRequest,
   OrderDetail,
   OrderOption,
@@ -91,6 +92,18 @@ export async function setTracking(id: number, body: TrackingInput) {
 // A new line, at the product's price today: until the order ships. Answers with the order as it is now.
 export async function addOrderLine(id: number, body: AddLineRequest) {
   const { data } = await http.post<OrderDetail>(`/orders/${id}/lines`, body);
+  return data;
+}
+
+// A new quantity for one of the order's lines, at the price it was added at: until the order ships.
+export async function changeOrderLine(id: number, lineId: number, body: ChangeLineRequest) {
+  const { data } = await http.patch<OrderDetail>(`/orders/${id}/lines/${lineId}`, body);
+  return data;
+}
+
+// Takes a line off the order: until it ships, and never its last line. Answers with the order as it is now.
+export async function removeOrderLine(id: number, lineId: number) {
+  const { data } = await http.delete<OrderDetail>(`/orders/${id}/lines/${lineId}`);
   return data;
 }
 

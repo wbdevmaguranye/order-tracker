@@ -1,6 +1,7 @@
 namespace Api.Entities;
 
-// A change to an order's details (its shipping address, its carrier and tracking number, a line added):
+// A change to an order's details (its shipping address, its carrier and tracking number, a line added,
+// changed or removed):
 // what it read before and after, and when, for the order's log. Written by OrderService in the same save as the change,
 // and never edited. The values are kept as text, as they read at the time. Status changes have their own
 // record (OrderStatusChange). Who made the change comes with logins.

@@ -47,6 +47,9 @@ export const saveButton = cn(button, forward);
 // A button that changes nothing, such as Back.
 export const plainButton = cn(button, plain);
 
+// A button that takes something away, such as Remove line: red, as cancelling is.
+export const dangerButton = cn(button, danger);
+
 // The icon for a change to each status.
 export const actionIcon: Record<OrderStatus, (props: SVGProps<SVGSVGElement>) => ReactElement> = {
   New: UndoIcon,

@@ -115,7 +115,7 @@ public class OrderService(AppDbContext db)
                 o.ShippingAddress, o.Carrier, o.TrackingNumber,
                 o.Lines
                     .OrderBy(l => l.Id)              // as they were entered
-                    .Select(l => new OrderLineDto(l.ProductId, l.Product.Name, l.Product.Sku, l.Quantity, l.UnitPrice))
+                    .Select(l => new OrderLineDto(l.Id, l.ProductId, l.Product.Name, l.Product.Sku, l.Quantity, l.UnitPrice))
                     .ToList(),
                 o.StatusChanges
                     .OrderBy(c => c.Id)              // the order they were made in
@@ -201,15 +201,63 @@ public class OrderService(AppDbContext db)
         if (product is null) return AddLineResult.UnknownProduct;
 
         order.Lines.Add(new OrderLine { ProductId = product.Id, Quantity = request.Quantity, UnitPrice = product.Price });
-        Log(order, OrderEditField.Lines, null,
-            $"{product.Name} ({product.Sku}) × {request.Quantity.ToString("N0", Gbp)} at {product.Price.ToString("C", Gbp)}", DateTime.UtcNow);
+        Log(order, OrderEditField.Lines, null, LineText(product, request.Quantity, product.Price), DateTime.UtcNow);
 
-        // A new line changes nothing in the order's own row, so on its own the save wouldn't check the
-        // status. Marked as changed (to the same value), the row is updated WHERE Status = the one read:
-        // a line can't be added to an order someone shipped meanwhile.
-        db.Entry(order).Property(o => o.Status).IsModified = true;
+        CheckStatusOnSave(order);
         return await SaveAsync() ? AddLineResult.Added : AddLineResult.Moved;
     }
+
+    // A new quantity for one of the order's lines, at the price it was added at, while OrderStatusRules
+    // allow it. The log keeps the line as it was and as it is now.
+    public async Task<LineEditResult> ChangeLineAsync(int id, int lineId, ChangeLineRequest request)
+    {
+        var (order, line, result) = await FindLineAsync(id, lineId);
+        if (order is null || line is null) return result;
+
+        Log(order, OrderEditField.Lines,
+            LineText(line.Product, line.Quantity, line.UnitPrice), LineText(line.Product, request.Quantity, line.UnitPrice),
+            DateTime.UtcNow);
+        line.Quantity = request.Quantity;
+
+        CheckStatusOnSave(order);
+        return await SaveAsync() ? LineEditResult.Changed : LineEditResult.Moved;
+    }
+
+    // Takes a line off the order, while OrderStatusRules allow it, but never its last: an order with
+    // nothing in it is cancelled instead. The log keeps what was removed.
+    public async Task<LineEditResult> RemoveLineAsync(int id, int lineId)
+    {
+        var (order, line, result) = await FindLineAsync(id, lineId);
+        if (order is null || line is null) return result;
+        if (await db.OrderLines.CountAsync(l => l.OrderId == id) == 1) return LineEditResult.LastLine;
+
+        Log(order, OrderEditField.Lines, LineText(line.Product, line.Quantity, line.UnitPrice), null, DateTime.UtcNow);
+        db.OrderLines.Remove(line);
+
+        CheckStatusOnSave(order);
+        return await SaveAsync() ? LineEditResult.Changed : LineEditResult.Moved;
+    }
+
+    // The order and one of its lines (with its product, for the log), tracked to change, if both exist
+    // and the order's status allows its lines to change; if not, why not.
+    private async Task<(Order? Order, OrderLine? Line, LineEditResult Result)> FindLineAsync(int id, int lineId)
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order is null) return (null, null, LineEditResult.NotFound);
+        if (!OrderStatusRules.CanEditLines(order.Status)) return (null, null, LineEditResult.NotAllowed);
+
+        var line = await db.OrderLines.Include(l => l.Product).FirstOrDefaultAsync(l => l.Id == lineId && l.OrderId == id);
+        return line is null ? (null, null, LineEditResult.LineNotFound) : (order, line, LineEditResult.Changed);
+    }
+
+    // A change to the order's lines changes nothing in the order's own row, so on its own the save wouldn't
+    // check the status. Marked as changed (to the same value), the row is updated WHERE Status = the one
+    // read: lines can't change on an order someone shipped meanwhile.
+    private void CheckStatusOnSave(Order order) => db.Entry(order).Property(o => o.Status).IsModified = true;
+
+    // A line as the log keeps it: "Widget (WID-01) × 3 at £25.00".
+    private static string LineText(Product product, int quantity, decimal unitPrice) =>
+        $"{product.Name} ({product.Sku}) × {quantity.ToString("N0", Gbp)} at {unitPrice.ToString("C", Gbp)}";
 
     private static readonly CultureInfo Gbp = CultureInfo.GetCultureInfo("en-GB");
 
