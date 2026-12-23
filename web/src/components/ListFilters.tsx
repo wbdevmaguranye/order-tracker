@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { findCustomers } from '../api/customers';
 import { lookupOrders } from '../api/orders';
-import { ORDER_STATUSES } from '../api/types';
+import { findProducts } from '../api/products';
+import { ORDER_STATUSES, type OrderStatus } from '../api/types';
 import { useLabels } from '../hooks/useLabels';
 import { values, type FilterValues, type readOrderFilter } from '../hooks/useListParams';
 import { DateRangeFilter } from './DateRangeFilter';
@@ -92,16 +93,66 @@ export function OrderFilterFields({ filter, setFilters }: OrderFilterFieldsProps
 
       <DateRangeFilter label="Placed" from={from} to={to} onChange={(f, t) => setFilters({ from: f, to: t })} />
 
-      <FilterField label="Status">
-        <STSearchSelect
-          label="Statuses"
-          placeholder="All"
-          className="w-56"
-          selected={statuses.map(s => ({ value: s, label: s }))}
-          options={statusOptions}
-          onChange={next => setFilters({ status: values(next) })}
-        />
-      </FilterField>
+      <StatusFilterField statuses={statuses} setFilters={setFilters} />
     </>
+  );
+}
+
+// Order status. `label`: the filter's name beside the box, and `boxLabel` the box's name for screen
+// readers: "Order status" and "Order statuses" on a page that isn't a list of orders.
+export function StatusFilterField({
+  statuses,
+  setFilters,
+  label = 'Status',
+  boxLabel = 'Statuses',
+}: {
+  statuses: OrderStatus[];
+  setFilters: (values: FilterValues) => void;
+  label?: string;
+  boxLabel?: string;
+}) {
+  return (
+    <FilterField label={label}>
+      <STSearchSelect
+        label={boxLabel}
+        placeholder="All"
+        className="w-56"
+        selected={statuses.map(s => ({ value: s, label: s }))}
+        options={statusOptions}
+        onChange={next => setFilters({ status: values(next) })}
+      />
+    </FilterField>
+  );
+}
+
+// Choices for the product pick list, by name or SKU, from the API as you type.
+const loadProductOptions = async (search: string): Promise<SelectOption[]> =>
+  (await findProducts({ search })).map(p => ({ value: String(p.id), label: p.name, hint: p.sku }));
+const loadProductNames = async (ids: number[]) =>
+  (await findProducts({ ids })).map(p => ({ id: p.id, label: p.name }));
+
+// Products, by name or SKU: on the item list and the product list.
+export function ProductFilterField({
+  productIds,
+  setFilters,
+}: {
+  productIds: number[];
+  setFilters: (values: FilterValues) => void;
+}) {
+  const products = useLabels(productIds, loadProductNames);
+  return (
+    <FilterField label="Product">
+      <STSearchSelect
+        label="Products"
+        placeholder="All"
+        className="w-56"
+        selected={products.options()}
+        loadOptions={loadProductOptions}
+        onChange={next => {
+          products.learn(next);
+          setFilters({ product: values(next) });
+        }}
+      />
+    </FilterField>
   );
 }

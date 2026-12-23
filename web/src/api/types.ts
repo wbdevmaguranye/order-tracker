@@ -74,6 +74,26 @@ export interface ProductOption {
   name: string;
 }
 
+// A row of the product list: the product, and its sales in the orders the filters count.
+export interface ProductRow {
+  id: number;
+  sku: string;
+  name: string;
+  price: number;                 // today's list price; a line keeps the price it was sold at
+  orders: number;                // orders with this product
+  units: number;                 // quantities added up
+  revenue: number;
+  lastOrderedAt: string | null;  // null: no order the filters count
+}
+
+// Totals over every product that matches the filters. orders: orders with any of those products.
+export interface ProductTotals {
+  products: number;
+  orders: number;
+  units: number;
+  revenue: number;
+}
+
 export interface PagedResult<T> {
   items: T[];
   page: number;

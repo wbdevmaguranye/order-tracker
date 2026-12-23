@@ -1,24 +1,15 @@
-import { findProducts } from '../api/products';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ItemsTable } from '../components/ItemsTable';
 import { ItemTotalsBar } from '../components/ItemTotalsBar';
-import { ClearFiltersButton, FilterField, OrderFilterFields } from '../components/ListFilters';
+import { ClearFiltersButton, OrderFilterFields, ProductFilterField } from '../components/ListFilters';
 import { ListPage } from '../components/ListPage';
 import { Pagination } from '../components/Pagination';
-import { STSearchSelect, type SelectOption } from '../components/STSearchSelect';
 import { useItems, useItemTotals } from '../hooks/useItems';
-import { useLabels } from '../hooks/useLabels';
-import { hasOrderFilter, noOrderFilter, parseIds, readOrderFilter, useListParams, values } from '../hooks/useListParams';
+import { hasOrderFilter, noOrderFilter, parseIds, readOrderFilter, useListParams } from '../hooks/useListParams';
 import { formatCountOf } from '../lib/format';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
-
-// Choices for the product pick list, by name or SKU, from the API as you type.
-const loadProductOptions = async (search: string): Promise<SelectOption[]> =>
-  (await findProducts({ search })).map(p => ({ value: String(p.id), label: p.name, hint: p.sku }));
-const loadProductNames = async (ids: number[]) =>
-  (await findProducts({ ids })).map(p => ({ id: p.id, label: p.name }));
 
 // Every line of every order: what was ordered, by whom, when. The order list's filters, plus product.
 export function ItemsPage() {
@@ -31,7 +22,6 @@ export function ItemsPage() {
 
   const { data, error, loading, reload } = useItems({ page, pageSize: PAGE_SIZE, ...filter });
   const totals = useItemTotals(filter);
-  const products = useLabels(productIds, loadProductNames);
 
   const selectedItemId = useUiStore(s => s.selectedItemId);
   const selectItem = useUiStore(s => s.selectItem);
@@ -42,19 +32,7 @@ export function ItemsPage() {
       count={data && formatCountOf(data.totalCount, 'item', 'items')}
       filters={
         <>
-          <FilterField label="Product">
-            <STSearchSelect
-              label="Products"
-              placeholder="All"
-              className="w-56"
-              selected={products.options()}
-              loadOptions={loadProductOptions}
-              onChange={next => {
-                products.learn(next);
-                setFilters({ product: values(next) });
-              }}
-            />
-          </FilterField>
+          <ProductFilterField productIds={productIds} setFilters={setFilters} />
           <OrderFilterFields filter={orderFilter} setFilters={setFilters} />
           {filtered && <ClearFiltersButton onClick={() => setFilters({ ...noOrderFilter, product: undefined })} />}
         </>
