@@ -22,8 +22,8 @@ export function CommandDivider() {
 
 interface CommandBarProps {
   children?: ReactNode;     // the page's own commands, after Refresh
-  onRefresh: () => void;
-  refreshing: boolean;      // the page is loading: the refresh icon turns
+  onRefresh?: () => void;   // none on a page with nothing to load again, such as a new order's
+  refreshing?: boolean;     // the page is loading: the refresh icon turns
   className?: string;
 }
 
@@ -46,22 +46,20 @@ export function CommandBar({ children, onRefresh, refreshing, className }: Comma
       )}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-start gap-0.5 gap-y-1">
-        <button
-          type="button"
-          onClick={onRefresh}
-          aria-label="Refresh"
-          title="Load this page again, with any changes since"
-          className={commandButton}
-        >
-          <RefreshIcon className={cn(commandIcon, refreshing && 'animate-spin motion-reduce:animate-none')} />
-          <span className={toolLabel}>Refresh</span>
-        </button>
-        {children && (
-          <>
-            <CommandDivider />
-            {children}
-          </>
+        {onRefresh && (
+          <button
+            type="button"
+            onClick={onRefresh}
+            aria-label="Refresh"
+            title="Load this page again, with any changes since"
+            className={commandButton}
+          >
+            <RefreshIcon className={cn(commandIcon, refreshing && 'animate-spin motion-reduce:animate-none')} />
+            <span className={toolLabel}>Refresh</span>
+          </button>
         )}
+        {onRefresh && children && <CommandDivider />}
+        {children}
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 pl-4">

@@ -1,5 +1,26 @@
 import { create } from 'zustand';
-import type { SelectedOrder } from '../api/types';
+import type { AddressInput, CustomerOption, SelectedOrder } from '../api/types';
+
+// A line of the order being written: the product as it was found (with today's price), and the quantity
+// as it's typed.
+export interface DraftLine {
+  productId: number;
+  name: string;
+  sku: string;
+  price: number;
+  quantity: string;
+}
+
+// The new order being written. Kept here, not in the page, so it's still there after a visit to another
+// page (a reload loses it: the page asks first).
+export interface OrderDraft {
+  customer: CustomerOption | null;
+  lines: DraftLine[];
+  address: AddressInput | null;   // null: none yet (it can be added once the order's placed)
+}
+
+export const emptyDraft: OrderDraft = { customer: null, lines: [], address: null };
+export const isEmptyDraft = (d: OrderDraft) => !d.customer && d.lines.length === 0 && !d.address;
 
 interface UiState {
   pageSize: number;                        // state
@@ -26,6 +47,10 @@ interface UiState {
   // With their statuses, not just ids, so the bulk bar knows the status of ticked orders on other pages.
   checkedOrders: { filter: string; orders: SelectedOrder[] };
   setCheckedOrders: (filter: string, orders: SelectedOrder[]) => void;
+
+  // The new order being written (see OrderDraft).
+  orderDraft: OrderDraft;
+  setOrderDraft: (update: (draft: OrderDraft) => OrderDraft) => void;
 }
 
 export const useUiStore = create<UiState>(set => ({
@@ -46,4 +71,7 @@ export const useUiStore = create<UiState>(set => ({
 
   checkedOrders: { filter: '', orders: [] },
   setCheckedOrders: (filter, orders) => set({ checkedOrders: { filter, orders } }),
+
+  orderDraft: emptyDraft,
+  setOrderDraft: update => set(s => ({ orderDraft: update(s.orderDraft) })),
 }));

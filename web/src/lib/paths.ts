@@ -4,6 +4,9 @@ export const orderPath = (id: number) => `/orders/${id}`;
 // The item list: every line of every order. A fixed path wins over /orders/:id.
 export const ITEMS_PATH = '/orders/items';
 
+// Where a new order is written. Fixed too, so it wins over /orders/:id.
+export const NEW_ORDER_PATH = '/orders/new';
+
 // The status and date range filters of the product and customer lists, which pick the orders their
 // figures count.
 interface OrdersCounted {

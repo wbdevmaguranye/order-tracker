@@ -6,25 +6,18 @@ import { useOrderSave } from '../hooks/useOrderSave';
 import { cn } from '../lib/cn';
 import { formatCount, formatMoney } from '../lib/format';
 import { inputClass, labelClass } from '../lib/forms';
+import { badQuantity, MAX_QUANTITY, readQuantity } from '../lib/lines';
 import { dangerButton, plainButton, saveButton } from '../lib/statusActions';
 import { Modal } from './Modal';
 import { STSearchSelect, type SelectOption } from './STSearchSelect';
 
-const MAX_QUANTITY = 10_000;   // the API's AddLineRequest.MaxQuantity
 const muted = 'text-gray-500 dark:text-gray-400';
-const badQuantity = `The quantity must be a whole number from 1 to ${MAX_QUANTITY.toLocaleString('en-GB')}.`;
 
 interface LineDialogProps {
   order: OrderDetail;
   onSaved: (order: OrderDetail) => void;   // the order as the API has it now
   onStale: (message: string) => void;      // the order changed meanwhile (it shipped, say): the modal closes
   onClose: () => void;
-}
-
-// A quantity as typed: a whole number from 1 to MAX_QUANTITY, or null.
-function readQuantity(text: string) {
-  const n = Number(text);
-  return text.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_QUANTITY ? n : null;
 }
 
 // A new line for the order: a product (searched by name or SKU), how many, and what that comes to at the

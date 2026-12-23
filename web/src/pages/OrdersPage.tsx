@@ -71,7 +71,14 @@ export function OrdersPage() {
       }}
       refreshing={loading || totals.loading}
       commands={
-        <BulkStatusCommands
+        <>
+          {/* With the list's address, so the new order's breadcrumb (and Back, once it's placed) return here. */}
+          <Link to={NEW_ORDER_PATH} state={back} className={cn(commandButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white')}>
+            <PlusIcon className={cn(commandIcon, 'text-blue-600 dark:text-blue-400')} />
+            New order
+          </Link>
+          <CommandDivider />
+          <BulkStatusCommands
           orders={checkedOrders}
           elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
           matching={data?.totalCount}
