@@ -4,6 +4,7 @@ using Api.Entities;
 using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Diagnostics;
 using System.Text.Json.Serialization;
 
@@ -20,6 +21,16 @@ builder.Services.AddScoped<OrderService>();   // was AddSingleton: it now holds 
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<OrderItemService>();
 builder.Services.AddScoped<ProductService>();
+
+// Address search (OS Places): the key from user-secrets, `dotnet user-secrets set "OsPlaces:Key" "…"`.
+builder.Services.Configure<OsPlacesOptions>(builder.Configuration.GetSection(OsPlacesOptions.Section));
+builder.Services.AddHttpClient<AddressSearchService>((services, client) =>
+{
+    var options = services.GetRequiredService<IOptions<OsPlacesOptions>>().Value;
+    client.BaseAddress = options.BaseUrl;
+    client.Timeout = TimeSpan.FromSeconds(10);
+    if (!string.IsNullOrWhiteSpace(options.Key)) client.DefaultRequestHeaders.Add("key", options.Key);
+});
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -180,6 +191,27 @@ app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =
         : await service.PlaceOrderAsync(request) is int id
             ? Results.Created($"/orders/{id}", new { id })
             : Results.BadRequest("Unknown customer or product"));
+
+// Whether address search is set up (there's an OS Places key), so the page offers it only then.
+app.MapGet("/addresses/search-status", (AddressSearchService service) => Results.Ok(new { available = service.Available }));
+
+// The addresses at a UK postcode, from Ordnance Survey (Royal Mail's delivery points), to fill in a
+// shipping address. ?postcode=LS1 4AP, in any case and spacing.
+app.MapGet("/addresses", async (string? postcode, AddressSearchService service, CancellationToken ct) =>
+{
+    if (UkPostcode.Normalise(postcode) is not { } normalised)
+        return Results.BadRequest("That isn't a whole UK postcode. One looks like LS1 4AP.");
+    var (result, found) = await service.FindAsync(normalised, ct);
+    return result switch
+    {
+        AddressSearchResult.Found => Results.Ok(found),
+        AddressSearchResult.NotSetUp => Results.Json("Address search isn't set up: it needs an OS Places API key.", statusCode: 503),
+        AddressSearchResult.Refused => Results.Json("Ordnance Survey turned the address search down: check the OS Places API key.", statusCode: 502),
+        AddressSearchResult.Busy => Results.Json("Too many address searches this minute: try again shortly, or type the address.", statusCode: 503),
+        AddressSearchResult.Failed => Results.Json("Address search isn't answering just now: type the address instead.", statusCode: 502),
+        _ => throw new UnreachableException(),
+    };
+});
 
 app.Run();
 
