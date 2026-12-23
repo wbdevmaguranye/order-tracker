@@ -39,8 +39,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Order Tracker API"));
 }
 
-app.MapGet("/orders", (OrderService service, int page = 1, int pageSize = 20, OrderStatus? status = null) =>
-    service.GetPageAsync(page, pageSize, status));
+// search: an order number or part of a customer name. from, to: days the order was placed, as
+// yyyy-MM-dd, both included.
+app.MapGet("/orders", (OrderService service, int page = 1, int pageSize = 20, OrderStatus? status = null,
+        string? search = null, DateOnly? from = null, DateOnly? to = null) =>
+    service.GetPageAsync(page, pageSize, status, search, from, to));
 
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());

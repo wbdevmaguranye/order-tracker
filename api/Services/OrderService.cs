@@ -7,7 +7,8 @@ namespace Api.Services;
 
 public class OrderService(AppDbContext db)
 {
-    public async Task<PagedResult<OrderSummaryDto>> GetPageAsync(int page, int pageSize, OrderStatus? status)
+    public async Task<PagedResult<OrderSummaryDto>> GetPageAsync(
+        int page, int pageSize, OrderStatus? status, string? search, DateOnly? from, DateOnly? to)
     {
         page = Math.Max(page, 1);                    // no page 0 or below
         pageSize = Math.Clamp(pageSize, 1, 100);     // never let a client ask for 10,000
@@ -15,6 +16,29 @@ public class OrderService(AppDbContext db)
         var query = db.Orders.AsNoTracking();
         if (status is not null)
             query = query.Where(o => o.Status == status);   // optional filter, uses IX_Orders_Status
+
+        // Search: text matches customer names that contain it; a number also matches order numbers
+        // that start with it, so 110 finds 110, 1100 to 1109, 11000 to 11099 and so on.
+        // No index can serve either (the number is compared as text), which is fine at this size.
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            query = term.All(char.IsAsciiDigit)
+                ? query.Where(o => o.Id.ToString().StartsWith(term) || o.Customer.Name.Contains(term))
+                : query.Where(o => o.Customer.Name.Contains(term));
+        }
+
+        // Date placed, between two days, both included.
+        if (from is not null)
+        {
+            var start = from.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(o => o.PlacedAt >= start);
+        }
+        if (to is not null)
+        {
+            var end = to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);   // up to midnight after the last day
+            query = query.Where(o => o.PlacedAt < end);
+        }
 
         var total = await query.CountAsync();        // round trip 1: how many in total
 
