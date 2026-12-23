@@ -110,8 +110,11 @@ public class OrderService(AppDbContext db)
             .AsNoTracking()
             .Where(o => o.Id == id)
             .Select(o => new OrderDetailDto(
-                o.Id, o.Customer.Name, o.Status, o.PlacedAt, o.Note,
-                o.Lines.Select(l => new OrderLineDto(l.Product.Name, l.Quantity, l.UnitPrice)).ToList(),
+                o.Id, o.CustomerId, o.Customer.Name, o.Status, o.PlacedAt, o.Note,
+                o.Lines
+                    .OrderBy(l => l.Id)              // as they were entered
+                    .Select(l => new OrderLineDto(l.ProductId, l.Product.Name, l.Product.Sku, l.Quantity, l.UnitPrice))
+                    .ToList(),
                 o.StatusChanges
                     .OrderBy(c => c.Id)              // the order they were made in
                     .Select(c => new OrderStatusChangeDto(c.Id, c.FromStatus, c.ToStatus, c.ChangedAt, c.Note))

@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns';
+import { format, formatDistanceToNow, parseISO } from 'date-fns';
 
 const money = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 
@@ -11,3 +11,6 @@ export const formatCountOf = (n: number, one: string, many: string) => `${format
 
 export const formatDate = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
 export const formatDateTime = (iso: string) => format(parseISO(iso), 'd MMM yyyy, HH:mm');
+
+// How long ago, roughly: "2 days ago", "about 6 hours ago".
+export const formatAgo = (iso: string) => formatDistanceToNow(parseISO(iso), { addSuffix: true });

@@ -35,10 +35,13 @@ export function CommandBar({ children, onRefresh, refreshing, className }: Comma
     <div
       className={cn(
         // px-3.5: a command's own padding (px-2.5) takes the first icon to the page's 24px margin.
+        // -mx-6 -mt-6: out to the edges of the content area, over <main>'s padding (p-6).
         // shrink-0: the page is a column as tall as the screen, which would squash the bar to fit.
+        // sticky: on a page that scrolls (an order's), it stays at the top. -top-6: sticking is measured
+        // inside <main>'s padding, so this takes it up to the very top.
         // Lined up at the top: when the commands need a second line, the tools stay on the first.
         // @container: on a narrow bar the tools drop their words (toolLabel), leaving the room to the commands.
-        '@container flex shrink-0 items-start border-b border-gray-200 bg-white px-3.5 py-2 dark:border-gray-800 dark:bg-gray-900',
+        '@container sticky -top-6 z-20 -mx-6 -mt-6 flex shrink-0 items-start border-b border-gray-200 bg-white px-3.5 py-2 dark:border-gray-800 dark:bg-gray-900',
         className,
       )}
     >
@@ -47,7 +50,7 @@ export function CommandBar({ children, onRefresh, refreshing, className }: Comma
           type="button"
           onClick={onRefresh}
           aria-label="Refresh"
-          title="Load the list and its totals again"
+          title="Load this page again, with any changes since"
           className={commandButton}
         >
           <RefreshIcon className={cn(commandIcon, refreshing && 'animate-spin motion-reduce:animate-none')} />
@@ -78,7 +81,7 @@ function CopyLinkCommand() {
         type="button"
         onClick={() => void copy(window.location.href)}
         aria-label={message}
-        title="Copy a link to this list, with its filters"
+        title="Copy a link to this page, filters included"
         className={commandButton}
       >
         {state === 'copied' ? (

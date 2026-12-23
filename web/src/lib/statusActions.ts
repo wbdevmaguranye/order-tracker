@@ -12,6 +12,20 @@ export const actionLabel: Record<OrderStatus, string> = {
   Cancelled: 'Cancel order',
 };
 
+// The changes always on a command bar, greyed out until they can be made, so they're found in the same
+// place every time. Moving back to New isn't one: the rules don't allow it today, so it shows only when an
+// order can make it.
+export const barStatuses: OrderStatus[] = ['Picking', 'Shipped', 'Delivered', 'Cancelled'];
+
+// What an order that can't make a change can't do: "None of the selected orders can be cancelled".
+export const cantPhrase: Record<OrderStatus, string> = {
+  New: 'move back to New',
+  Picking: 'start picking',
+  Shipped: 'be marked as shipped',
+  Delivered: 'be marked as delivered',
+  Cancelled: 'be cancelled',
+};
+
 // Delivered and Cancelled are final (the API's OrderStatusRules): nothing can undo them.
 export const isFinal = (status: OrderStatus) => status === 'Delivered' || status === 'Cancelled';
 

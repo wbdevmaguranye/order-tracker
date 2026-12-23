@@ -1,8 +1,10 @@
 import { useState, type MouseEvent } from 'react';
 import { ApiError } from '../api/http';
 import { changeOrderStatus } from '../api/orders';
-import type { OrderDetail, OrderStatus } from '../api/types';
-import { actionLabel, isFinal, statusButton } from '../lib/statusActions';
+import { ORDER_STATUSES, type OrderDetail, type OrderStatus } from '../api/types';
+import { cn } from '../lib/cn';
+import { actionIcon, actionLabel, barStatuses, cantPhrase, isFinal } from '../lib/statusActions';
+import { commandButton, commandIcon, CommandDivider } from './CommandBar';
 import { StatusChangeDialog } from './StatusChangeDialog';
 
 interface OrderStatusActionsProps {
@@ -11,12 +13,15 @@ interface OrderStatusActionsProps {
   onStale: () => void;                       // someone else changed it first: fetch it again
 }
 
-// Buttons for the changes the order's status allows now (the API sends them as nextStatuses). The final
+// The order page's commands: a status change, in the same places as on the order list's command bar,
+// greyed out unless the order's status allows it now (the API sends those as nextStatuses). The final
 // ones (Delivered, Cancelled) ask first, with room for a note; the others take one click.
 export function OrderStatusActions({ order, onChanged, onStale }: OrderStatusActionsProps) {
   const [asking, setAsking] = useState<OrderStatus | null>(null);   // the final change being confirmed
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const shown = ORDER_STATUSES.filter(to => barStatuses.includes(to) || order.nextStatuses.includes(to));
 
   async function change(to: OrderStatus, note?: string) {
     setBusy(true);
@@ -36,8 +41,7 @@ export function OrderStatusActions({ order, onChanged, onStale }: OrderStatusAct
   }
 
   function choose(event: MouseEvent, to: OrderStatus) {
-    // The second click of a double click would land on the next step's button, which takes the
-    // first one's place: "Start picking" twice would also mark the order shipped.
+    // A double click is one click: its second click must not make another change.
     if (event.detail > 1) return;
     if (isFinal(to)) {
       setError(null);
@@ -47,22 +51,57 @@ export function OrderStatusActions({ order, onChanged, onStale }: OrderStatusAct
     }
   }
 
-  if (order.nextStatuses.length === 0 && !error) return null;   // Delivered or Cancelled: nothing left to do
+  // Why a change is greyed out: on its tooltip.
+  const tip = (to: OrderStatus) =>
+    order.nextStatuses.includes(to)
+      ? undefined
+      : isFinal(order.status)
+        ? `${order.status} is final: this order’s status can’t change`
+        : `A ${order.status} order can’t ${cantPhrase[to]}`;
+
+  const message = error && !asking ? error : isFinal(order.status) ? `${order.status} is final: its status can’t change.` : null;
 
   return (
-    <div className="ml-auto flex flex-col items-end gap-1.5">
-      <div className="flex flex-wrap justify-end gap-2">
-        {order.nextStatuses.map(to => (
-          <button key={to} type="button" disabled={busy} onClick={e => choose(e, to)} className={statusButton(to)}>
-            {actionLabel[to]}
-          </button>
-        ))}
+    <>
+      <div role="group" aria-label="Change this order’s status" className="flex flex-wrap items-center gap-0.5">
+        {shown.map(to => {
+          const Icon = actionIcon[to];
+          return (
+            <button
+              key={to}
+              type="button"
+              disabled={busy || !order.nextStatuses.includes(to)}
+              title={tip(to)}
+              onClick={e => choose(e, to)}
+              className={commandButton}
+            >
+              <Icon
+                className={cn(
+                  commandIcon,
+                  to === 'Cancelled' ? 'text-red-600 dark:text-red-400' : 'text-orange-600 dark:text-orange-400',
+                )}
+              />
+              {actionLabel[to]}
+            </button>
+          );
+        })}
       </div>
-      {error && !asking && (
-        <p role="alert" className="max-w-sm text-right text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
+
+      {message && (
+        <>
+          <CommandDivider />
+          <p
+            role={error ? 'alert' : undefined}
+            className={cn(
+              'flex min-h-8 min-w-56 flex-1 basis-0 items-center pl-1 text-sm',
+              error ? 'text-red-700 dark:text-red-300' : 'text-gray-500 dark:text-gray-400',
+            )}
+          >
+            {message}
+          </p>
+        </>
       )}
+
       {asking && (
         <StatusChangeDialog
           to={asking}
@@ -88,6 +127,6 @@ export function OrderStatusActions({ order, onChanged, onStale }: OrderStatusAct
               })}
         />
       )}
-    </div>
+    </>
   );
 }

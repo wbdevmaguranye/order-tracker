@@ -16,14 +16,16 @@ public record OrderStatusRowDto(int Id, OrderStatus Status)
     public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
 }
 
-public record OrderLineDto(string Product, int Quantity, decimal UnitPrice);
+// ProductId and Sku: to link a line to the product's other sales, and for picking.
+public record OrderLineDto(int ProductId, string Product, string Sku, int Quantity, decimal UnitPrice);
 
 public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, DateTime ChangedAt, string? Note);
 
 // History: the recorded status changes, oldest first. Changes made before history was kept aren't in
 // it, so it can have gaps (the page shows them). NextStatuses: what the status may change to now.
+// CustomerId: to fetch the customer's details and other orders.
 public record OrderDetailDto(
-    int Id, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note,
+    int Id, int CustomerId, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note,
     List<OrderLineDto> Lines, List<OrderStatusChangeDto> History)
 {
     public decimal Total => Lines.Sum(l => l.Quantity * l.UnitPrice);

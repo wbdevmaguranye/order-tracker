@@ -18,3 +18,11 @@ export function useOrderTotals(filter: OrderFilter) {
 export function useOrder(id: number | null) {
   return useAsync(() => (id === null ? Promise.resolve(null) : getOrder(id)), [id]);
 }
+
+// A customer's most recent orders (newest first), `count` of them, and how many they have in all.
+export function useCustomerOrders(customerId: number | undefined, count: number) {
+  return useAsync(
+    () => (customerId === undefined ? Promise.resolve(undefined) : getOrders({ page: 1, pageSize: count, customerIds: [customerId] })),
+    [customerId, count],
+  );
+}

@@ -14,3 +14,12 @@ export function useCustomers({ page, pageSize, ...filter }: CustomerListParams) 
 export function useCustomerTotals(filter: CustomerFilter) {
   return useAsync(() => getCustomerTotals(filter), [customerKey(filter)]);
 }
+
+// One customer, with their contact details and figures over all their orders (as on the customer list).
+// undefined until there's a customer to fetch, such as while their order loads.
+export function useCustomer(id: number | undefined) {
+  return useAsync(
+    async () => (id === undefined ? undefined : (await getCustomers({ page: 1, pageSize: 1, customerIds: [id] })).items[0]),
+    [id],
+  );
+}

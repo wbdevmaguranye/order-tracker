@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { CommandBar } from './CommandBar';
-import { ChevronRightIcon } from './icons';
-
-// A step in the breadcrumb: a page above this one, with its link; the last step is the page itself.
-export interface Crumb {
-  label: string;
-  to?: string;
-}
+import { PageTitle, type Crumb } from './PageTitle';
 
 interface ListPageProps {
   crumbs: Crumb[];           // e.g. Orders › Items: the last is the page's title
@@ -39,8 +32,7 @@ export function ListPage({
 }: ListPageProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 select-none">
-      {/* Out to the edges of the content area, over <main>'s padding. */}
-      <CommandBar onRefresh={onRefresh} refreshing={refreshing} className="-mx-6 -mt-6 mb-1">
+      <CommandBar onRefresh={onRefresh} refreshing={refreshing} className="mb-1">
         {commands}
       </CommandBar>
 
@@ -54,39 +46,6 @@ export function ListPage({
       {children}
 
       <div className="mt-auto flex flex-col gap-4">{footer}</div>
-    </div>
-  );
-}
-
-// Where the page sits, e.g. Orders › List: the steps above it (links, when they're pages of their own),
-// then its title.
-function PageTitle({ crumbs }: { crumbs: Crumb[] }) {
-  const above = crumbs.slice(0, -1);
-  const title = crumbs.at(-1)?.label;
-  return (
-    <div className="flex flex-wrap items-center gap-x-1 text-lg">
-      {above.length > 0 && (
-        <nav aria-label="Breadcrumb">
-          <ol className="flex items-center gap-1">
-            {above.map(c => (
-              <li key={c.label} className="flex items-center gap-1">
-                {c.to ? (
-                  <Link
-                    to={c.to}
-                    className="text-gray-500 hover:text-blue-600 hover:underline dark:text-gray-400 dark:hover:text-blue-400"
-                  >
-                    {c.label}
-                  </Link>
-                ) : (
-                  <span className="text-gray-500 dark:text-gray-400">{c.label}</span>
-                )}
-                <ChevronRightIcon className="size-4 text-gray-400 dark:text-gray-500" />
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
-      <h1 className="font-semibold">{title}</h1>
     </div>
   );
 }

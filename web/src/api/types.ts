@@ -13,7 +13,9 @@ export interface OrderSummary {
 }
 
 export interface OrderLine {
+  productId: number;
   product: string;
+  sku: string;
   quantity: number;
   unitPrice: number;
 }
@@ -28,6 +30,7 @@ export interface OrderStatusChange {
 
 export interface OrderDetail {
   id: number;
+  customerId: number;
   customer: string;
   status: OrderStatus;
   placedAt: string;

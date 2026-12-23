@@ -11,7 +11,7 @@ import {
 } from '../api/types';
 import { cn } from '../lib/cn';
 import { formatCount, formatCountOf } from '../lib/format';
-import { actionIcon, actionLabel, isFinal } from '../lib/statusActions';
+import { actionIcon, actionLabel, barStatuses, cantPhrase, isFinal } from '../lib/statusActions';
 import { commandButton, commandIcon, CommandDivider } from './CommandBar';
 import { XIcon } from './icons';
 import { StatusChangeDialog } from './StatusChangeDialog';
@@ -29,48 +29,39 @@ interface BulkStatusCommandsProps {
 // How each change is put on the bar, in the question and in the outcome. n: "3 orders".
 const words: Record<
   OrderStatus,
-  { verb: string; title: (n: string) => string; cant: string; done: (n: string) => string; hint: string }
+  { verb: string; title: (n: string) => string; done: (n: string) => string; hint: string }
 > = {
   New: {
     verb: 'move back to New',
     title: n => `Move ${n} back to New?`,
-    cant: 'move back to New',
     done: n => `${n} moved back to New.`,
     hint: 'For example: picked by mistake',
   },
   Picking: {
     verb: 'start picking',
     title: n => `Start picking ${n}?`,
-    cant: 'start picking',
     done: n => `Picking started for ${n}.`,
     hint: 'For example: morning pick list',
   },
   Shipped: {
     verb: 'mark as shipped',
     title: n => `Mark ${n} as shipped?`,
-    cant: 'be marked as shipped',
     done: n => `${n} marked as shipped.`,
     hint: 'For example: DHL collection at 2pm',
   },
   Delivered: {
     verb: 'mark as delivered',
     title: n => `Mark ${n} as delivered?`,
-    cant: 'be marked as delivered',
     done: n => `${n} marked as delivered.`,
     hint: 'For example: signed for at reception',
   },
   Cancelled: {
     verb: 'cancel',
     title: n => `Cancel ${n}?`,
-    cant: 'be cancelled',
     done: n => `${n} cancelled.`,
     hint: 'For example: the customer asked to cancel',
   },
 };
-
-// The changes always on the bar, greyed out until a selected order can make them, so they're found in the
-// same place every time. Moving back to New isn't one: it shows only when a selected order can make it.
-const alwaysShown: OrderStatus[] = ['Picking', 'Shipped', 'Delivered', 'Cancelled'];
 
 // Why orders were left as they were: [one order, several].
 const skipWords: Record<SkipReason, [string, string]> = {
@@ -126,7 +117,7 @@ export function BulkStatusCommands({
   // Each change on the bar, in the order of an order's life (Cancel last), with the selected orders it
   // applies to: the others are left as they are.
   const changes = ORDER_STATUSES.map(to => ({ to, applies: orders.filter(o => o.nextStatuses.includes(to)) })).filter(
-    c => alwaysShown.includes(c.to) || c.applies.length > 0,
+    c => barStatuses.includes(c.to) || c.applies.length > 0,
   );
   const tooMany = orders.length > MAX_MATCHING;
   const noneCanChange = orders.length > 0 && changes.every(c => c.applies.length === 0);
@@ -181,9 +172,9 @@ export function BulkStatusCommands({
     if (tooMany) return `Select up to ${formatCount(MAX_MATCHING)} orders to change at a time`;
     if (applies === 0)
       return orders.length === 1
-        ? `The selected order can’t ${words[to].cant}`
-        : `None of the selected orders can ${words[to].cant}`;
-    if (applies < orders.length) return `${formatCount(applies)} of the ${formatCount(orders.length)} selected orders can ${words[to].cant}`;
+        ? `The selected order can’t ${cantPhrase[to]}`
+        : `None of the selected orders can ${cantPhrase[to]}`;
+    if (applies < orders.length) return `${formatCount(applies)} of the ${formatCount(orders.length)} selected orders can ${cantPhrase[to]}`;
     return undefined;
   }
 
@@ -357,7 +348,7 @@ function BulkDialog({ to, targets, skipping, busy, done, error, onConfirm, onBac
       )}
       {skipping > 0 && (
         <p>
-          {formatCount(skipping)} other selected {skipping === 1 ? 'order' : 'orders'} can’t {words[to].cant}, so{' '}
+          {formatCount(skipping)} other selected {skipping === 1 ? 'order' : 'orders'} can’t {cantPhrase[to]}, so{' '}
           {skipping === 1 ? 'it' : 'they'} will be left as {skipping === 1 ? 'it is' : 'they are'}.
         </p>
       )}
