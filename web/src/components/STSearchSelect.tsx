@@ -31,6 +31,7 @@ interface STSearchSelectProps {
   parsePaste?: (text: string) => SelectOption[] | null;
   maxChips?: number; // most chosen values shown in the box (fewer if they don't fit); the rest show as "+N"
   single?: boolean;  // one choice only: picking another replaces it, and the list closes
+  openOnFocus?: boolean; // the list opens when the box gets the cursor, e.g. put there once the choices are ready
   inputMode?: 'text' | 'numeric';
   className?: string; // the box's width
 }
@@ -51,6 +52,7 @@ export function STSearchSelect({
   parsePaste,
   maxChips = 2,
   single = false,
+  openOnFocus = false,
   inputMode = 'text',
   className,
 }: STSearchSelectProps) {
@@ -285,6 +287,7 @@ export function STSearchSelect({
             }}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
+            onFocus={() => openOnFocus && setOpen(true)}
             className="h-5 w-full min-w-6 flex-1 bg-transparent px-1 py-0 text-gray-900 outline-none placeholder:text-gray-500 dark:text-gray-100 dark:placeholder:text-gray-400"
           />
         </div>

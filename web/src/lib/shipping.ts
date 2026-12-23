@@ -28,6 +28,13 @@ export function trackingPage(carrier: string | null, trackingNumber: string | nu
 // The country a new address starts with.
 export const DEFAULT_COUNTRY = 'United Kingdom';
 
+// A whole UK postcode as it's written, however it was typed ("ls14ap" → "LS1 4AP"); null if it isn't one.
+// The same check as the API's UkPostcode.
+export function ukPostcode(text: string): string | null {
+  const squashed = text.replace(/\s+/g, '').toUpperCase();
+  return /^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$/.test(squashed) ? `${squashed.slice(0, -3)} ${squashed.slice(-3)}` : null;
+}
+
 // An address as it's written on a parcel, a line each: who it's for (the customer, unless it names
 // someone), the street lines, the town and postcode, the country.
 export const addressLines = (a: Address, customer: string) =>

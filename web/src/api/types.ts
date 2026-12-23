@@ -52,6 +52,26 @@ export interface Address {
 // An address as typed into its form: any part can be blank here; the API says what's missing.
 export type AddressInput = { [K in keyof Address]: string };
 
+// An address found at a postcode (Ordnance Survey's, from Royal Mail), set out in the address form's boxes.
+// label: the address on one line, for the pick list.
+export interface AddressOption {
+  id: string;
+  label: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  postcode: string;
+  country: string;
+}
+
+// The addresses at a postcode, in street and number order. totalCount: how many there are, more than are
+// listed when a postcode has over 100.
+export interface AddressSearch {
+  postcode: string;
+  addresses: AddressOption[];
+  totalCount: number;
+}
+
 // Who delivers an order, and their tracking number. Both blank: none.
 export interface TrackingInput {
   carrier: string;

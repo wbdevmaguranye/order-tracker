@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { addressSearchAvailable, addressSearchKnown } from '../api/addresses';
 import { setShippingAddress, setTracking } from '../api/orders';
 import type { AddressInput, OrderDetail, TrackingInput } from '../api/types';
 import { useOrderSave } from '../hooks/useOrderSave';
@@ -6,6 +7,7 @@ import { cn } from '../lib/cn';
 import { inputClass, labelClass } from '../lib/forms';
 import { addressInput, addressLines, CARRIERS, trackingPage } from '../lib/shipping';
 import { plainButton, saveButton } from '../lib/statusActions';
+import { AddressFinder } from './AddressFinder';
 import { CopyButton } from './CopyButton';
 import { Field, FieldSection, FieldTable, Missing } from './FieldTable';
 import { ExternalLinkIcon } from './icons';
@@ -30,6 +32,11 @@ export function ShippingInfo({ order, onChanged, onStale }: ShippingInfoProps) {
 
   const address = order.shippingAddress;
   const hasTracking = !!(order.carrier || order.trackingNumber);
+
+  // Ask now whether address search is set up, so the address modal knows when it opens.
+  useEffect(() => {
+    if (order.canEditAddress) void addressSearchAvailable();
+  }, [order.canEditAddress]);
 
   function edit(part: 'address' | 'tracking') {
     setProblem(null);
@@ -179,6 +186,11 @@ function DialogActions({ busy, saveLabel, onClose }: { busy: boolean; saveLabel:
 function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
   const [values, setValues] = useState<AddressInput>(() => addressInput(order.shippingAddress));
   const { busy, error, save } = useOrderSave(onSaved, onStale);
+  // Finding the address by postcode, when the API has it set up (undefined: not known yet).
+  const [canSearch, setCanSearch] = useState<boolean | undefined>(addressSearchKnown);
+  useEffect(() => {
+    if (canSearch === undefined) void addressSearchAvailable().then(setCanSearch);
+  }, [canSearch]);
   // A shipped order's address can be added, for the record, but not changed after.
   const shipped = order.status === 'Shipped' || order.status === 'Delivered';
   const field = (key: keyof AddressInput) => ({
@@ -202,6 +214,12 @@ function AddressDialog({ order, onSaved, onStale, onClose }: DialogProps) {
         <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           This order has shipped, so the address can’t be changed once it’s saved.
         </p>
+      )}
+      {canSearch && (
+        <AddressFinder
+          initialPostcode={order.shippingAddress?.postcode ?? ''}
+          onPick={a => setValues(v => ({ ...v, line1: a.line1, line2: a.line2 ?? '', city: a.city, postcode: a.postcode, country: a.country }))}
+        />
       )}
       <label className={labelClass}>
         Name <span className={cn('font-normal', muted)}>(if not the customer)</span>
