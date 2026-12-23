@@ -41,13 +41,17 @@ export function useListParams() {
       return params;
     });
 
-  const setPage = (next: number) =>
-    setSearchParams(prev => {
-      const params = new URLSearchParams(prev);
-      if (next > 1) params.set('page', String(next));
-      else params.delete('page');
-      return params;
-    });
+  // replace: in place of the current history entry, so Back doesn't return to it (for corrections).
+  const setPage = (next: number, { replace = false } = {}) =>
+    setSearchParams(
+      prev => {
+        const params = new URLSearchParams(prev);
+        if (next > 1) params.set('page', String(next));
+        else params.delete('page');
+        return params;
+      },
+      { replace },
+    );
 
   return { searchParams, page, setFilters, setPage };
 }

@@ -1,4 +1,6 @@
-import type { OrderSummary } from '../api/types';
+import { useEffect } from 'react';
+import { getMatchingOrders } from '../api/orders';
+import type { SelectedOrder } from '../api/types';
 import { BulkStatusBar } from '../components/BulkStatusBar';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ClearFiltersButton, OrderFilterFields } from '../components/ListFilters';
@@ -12,7 +14,7 @@ import { formatCountOf } from '../lib/format';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
-const noOrders: OrderSummary[] = [];
+const noOrders: SelectedOrder[] = [];
 
 export function OrdersPage() {
   // The filters and page live in the URL: ?status=New&status=Cancelled&order=11003&customer=344&page=2.
@@ -22,6 +24,15 @@ export function OrdersPage() {
 
   const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, ...filter });
   const totals = useOrderTotals(filter);
+
+  // A bulk change can leave fewer pages than the one showing (all of page 2's New orders now Picking),
+  // and so can an old link: go to the last page there is, in place of this one.
+  const lastPage = data && Math.max(data.totalPages, 1);
+  useEffect(() => {
+    if (lastPage && page > lastPage) setPage(lastPage, { replace: true });
+    // setPage is a new function every render: page and lastPage say when to look again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, lastPage]);
 
   const selectedOrderId = useUiStore(s => s.selectedOrderId);
   const selectOrder = useUiStore(s => s.selectOrder);
@@ -35,10 +46,17 @@ export function OrdersPage() {
   const checkedOrders = (checked.filter === listFilter ? checked.orders : noOrders).map(o => pageRows.get(o.id) ?? o);
   const checkedIds = new Set(checkedOrders.map(o => o.id));
 
-  function check(orders: OrderSummary[], on: boolean) {
+  function check(orders: SelectedOrder[], on: boolean) {
     const ids = new Set(orders.map(o => o.id));
     const others = checkedOrders.filter(o => !ids.has(o.id));
     setCheckedOrders(listFilter, on ? [...others, ...orders] : others);
+  }
+
+  // "Select all matching orders": every order the filters match, on every page, as they are now. They're
+  // stored under the filters they were fetched for, even if those have changed meanwhile.
+  const pageAllTicked = !!data?.items.length && data.items.every(o => checkedIds.has(o.id));
+  async function selectAllMatching() {
+    setCheckedOrders(listFilter, await getMatchingOrders(filter));
   }
 
   return (
@@ -57,6 +75,9 @@ export function OrdersPage() {
           <BulkStatusBar
             orders={checkedOrders}
             elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
+            matching={data?.totalCount}
+            pageAllTicked={pageAllTicked}
+            onSelectAll={selectAllMatching}
             onClear={() => setCheckedOrders(listFilter, [])}
             onChanged={() => {
               setCheckedOrders(listFilter, []);
