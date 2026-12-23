@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221140442_AddCustomerPhoneColumn";
+    public override string LastMigrationId => "20261223122902_AddOrderStatusHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -96,6 +96,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetime2");
 
                 b.Property<string>("Status")
+                    .IsConcurrencyToken()
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
@@ -235,6 +236,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Api.Entities.OrderStatusChange", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("ChangedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("FromStatus")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int>("OrderId")
+                    .HasColumnType("int");
+
+                b.Property<string>("ToStatus")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.ToTable("OrderStatusChanges");
+            });
+
         modelBuilder.Entity("Api.Entities.Product", b =>
             {
                 var id = b.Property<int>("Id")
@@ -323,6 +359,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Product");
             });
 
+        modelBuilder.Entity("Api.Entities.OrderStatusChange", b =>
+            {
+                b.HasOne("Api.Entities.Order", null)
+                    .WithMany("StatusChanges")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Api.Entities.Customer", b =>
             {
                 b.Navigation("Orders");
@@ -331,6 +376,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Api.Entities.Order", b =>
             {
                 b.Navigation("Lines");
+
+                b.Navigation("StatusChanges");
             });
 #pragma warning restore 612, 618
     }

@@ -4,6 +4,7 @@ using Api.Entities;
 using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -89,8 +90,18 @@ app.MapGet("/orders/items/totals", (OrderItemService service, [AsParameters] Ite
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());
 
+// A status change, checked against OrderStatusRules and recorded in the order's history. Answers with
+// the order as it is now, so the page needn't fetch it again.
 app.MapPatch("/orders/{id}/status", async (int id, UpdateStatusRequest request, OrderService service) =>
-    await service.UpdateStatusAsync(id, request.Status) ? Results.NoContent() : Results.NotFound());
+    await service.ChangeStatusAsync(id, request) switch
+    {
+        StatusChangeResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
+        StatusChangeResult.NotFound => Results.NotFound(),
+        StatusChangeResult.Moved => Results.Conflict($"This order is no longer {request.From}: someone changed it after you opened it."),
+        StatusChangeResult.NotAllowed => Results.BadRequest($"An order can't go from {request.From} to {request.To}."),
+        StatusChangeResult.NoteTooLong => Results.BadRequest("A note can be up to 500 characters."),
+        _ => throw new UnreachableException(),
+    });
 
 app.MapPost("/orders", async (PlaceOrderRequest request, OrderService service) =>
     await service.PlaceOrderAsync(request) is int id

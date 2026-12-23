@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -21,9 +22,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Product>().Property(p => p.Price).HasPrecision(10, 2);
         b.Entity<Product>().HasIndex(p => p.Sku).IsUnique();
 
-        b.Entity<Order>().Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        // Status is also a concurrency token: EF Core saves a status change only if the status is still
+        // the one it read (UPDATE ... WHERE Id = @id AND Status = @old). Of two people changing one order
+        // at the same moment, the second gets a DbUpdateConcurrencyException instead of overwriting.
+        b.Entity<Order>().Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
         b.Entity<Order>().Property(o => o.Note).HasMaxLength(500);
         b.Entity<Order>().HasIndex(o => o.Status);
+
+        b.Entity<OrderStatusChange>().Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
+        b.Entity<OrderStatusChange>().Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
+        b.Entity<OrderStatusChange>().Property(c => c.Note).HasMaxLength(500);
 
         b.Entity<OrderLine>().Property(l => l.UnitPrice).HasPrecision(10, 2);
 

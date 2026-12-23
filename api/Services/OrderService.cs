@@ -95,16 +95,45 @@ public class OrderService(AppDbContext db)
             .Where(o => o.Id == id)
             .Select(o => new OrderDetailDto(
                 o.Id, o.Customer.Name, o.Status, o.PlacedAt, o.Note,
-                o.Lines.Select(l => new OrderLineDto(l.Product.Name, l.Quantity, l.UnitPrice)).ToList()))
+                o.Lines.Select(l => new OrderLineDto(l.Product.Name, l.Quantity, l.UnitPrice)).ToList(),
+                o.StatusChanges
+                    .OrderBy(c => c.Id)              // the order they were made in
+                    .Select(c => new OrderStatusChangeDto(c.Id, c.FromStatus, c.ToStatus, c.ChangedAt, c.Note))
+                    .ToList()))
             .FirstOrDefaultAsync();
 
-    public async Task<bool> UpdateStatusAsync(int id, OrderStatus status)
+    // Moves an order to another status, if OrderStatusRules allow it, and records the change in its
+    // history: both in one save, so there's never a change without its record. Moved: the order isn't
+    // in `request.From` any more, because someone changed it after the user opened it.
+    public async Task<StatusChangeResult> ChangeStatusAsync(int id, UpdateStatusRequest request)
     {
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note?.Length > 500) return StatusChangeResult.NoteTooLong;
+
         var order = await db.Orders.FindAsync(id);   // tracked: EF Core watches it for changes
-        if (order is null) return false;
-        order.Status = status;                       // just change the property...
-        await db.SaveChangesAsync();                 // ...and EF Core writes the UPDATE
-        return true;
+        if (order is null) return StatusChangeResult.NotFound;
+        if (order.Status != request.From) return StatusChangeResult.Moved;
+        if (!OrderStatusRules.CanChange(order.Status, request.To)) return StatusChangeResult.NotAllowed;
+
+        db.OrderStatusChanges.Add(new OrderStatusChange
+        {
+            OrderId = id,
+            FromStatus = order.Status,
+            ToStatus = request.To,
+            ChangedAt = DateTime.UtcNow,             // like PlacedAt on a new order
+            Note = note,
+        });
+        order.Status = request.To;
+
+        try
+        {
+            await db.SaveChangesAsync();             // the UPDATE and the history row, in one transaction
+        }
+        catch (DbUpdateConcurrencyException)         // changed by someone else between our read and save
+        {
+            return StatusChangeResult.Moved;
+        }
+        return StatusChangeResult.Changed;
     }
 
     public async Task<int?> PlaceOrderAsync(PlaceOrderRequest request)

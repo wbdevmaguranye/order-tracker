@@ -9,4 +9,5 @@ public class Order
     public DateTime PlacedAt { get; set; }
     public string? Note { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
+    public List<OrderStatusChange> StatusChanges { get; set; } = [];   // its status history
 }

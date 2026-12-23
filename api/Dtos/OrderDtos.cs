@@ -7,12 +7,23 @@ public record OrderSummaryDto(int Id, string Customer, OrderStatus Status, DateT
 
 public record OrderLineDto(string Product, int Quantity, decimal UnitPrice);
 
-public record OrderDetailDto(int Id, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note, List<OrderLineDto> Lines)
+public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, DateTime ChangedAt, string? Note);
+
+// History: the recorded status changes, oldest first. Changes made before history was kept aren't in
+// it, so it can have gaps (the page shows them). NextStatuses: what the status may change to now.
+public record OrderDetailDto(
+    int Id, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note,
+    List<OrderLineDto> Lines, List<OrderStatusChangeDto> History)
 {
     public decimal Total => Lines.Sum(l => l.Quantity * l.UnitPrice);
+    public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
 }
 
-public record UpdateStatusRequest(OrderStatus Status);
+// From: the status the user saw. If the order has moved on since, the change is refused rather than
+// applied to a status they never saw. Note: optional, kept in the history (up to 500 characters).
+public record UpdateStatusRequest(OrderStatus From, OrderStatus To, string? Note);
+
+public enum StatusChangeResult { Changed, NotFound, Moved, NotAllowed, NoteTooLong }
 
 public record PlaceOrderLine(int ProductId, int Quantity);
 public record PlaceOrderRequest(int CustomerId, List<PlaceOrderLine> Lines);
