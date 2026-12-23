@@ -7,38 +7,12 @@ namespace Api.Services;
 
 public class OrderService(AppDbContext db)
 {
-    public async Task<PagedResult<OrderSummaryDto>> GetPageAsync(
-        int page, int pageSize, OrderStatus? status, string? search, DateOnly? from, DateOnly? to)
+    public async Task<PagedResult<OrderSummaryDto>> GetPageAsync(int page, int pageSize, OrderFilter filter)
     {
         page = Math.Max(page, 1);                    // no page 0 or below
         pageSize = Math.Clamp(pageSize, 1, 100);     // never let a client ask for 10,000
 
-        var query = db.Orders.AsNoTracking();
-        if (status is not null)
-            query = query.Where(o => o.Status == status);   // optional filter, uses IX_Orders_Status
-
-        // Search: text matches customer names that contain it; a number also matches order numbers
-        // that start with it, so 110 finds 110, 1100 to 1109, 11000 to 11099 and so on.
-        // No index can serve either (the number is compared as text), which is fine at this size.
-        var term = search?.Trim();
-        if (!string.IsNullOrEmpty(term))
-        {
-            query = term.All(char.IsAsciiDigit)
-                ? query.Where(o => o.Id.ToString().StartsWith(term) || o.Customer.Name.Contains(term))
-                : query.Where(o => o.Customer.Name.Contains(term));
-        }
-
-        // Date placed, between two days, both included.
-        if (from is not null)
-        {
-            var start = from.Value.ToDateTime(TimeOnly.MinValue);
-            query = query.Where(o => o.PlacedAt >= start);
-        }
-        if (to is not null)
-        {
-            var end = to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);   // up to midnight after the last day
-            query = query.Where(o => o.PlacedAt < end);
-        }
+        var query = Filter(db.Orders.AsNoTracking(), filter);
 
         var total = await query.CountAsync();        // round trip 1: how many in total
 
@@ -54,6 +28,52 @@ public class OrderService(AppDbContext db)
             .ToListAsync();
 
         return new PagedResult<OrderSummaryDto>(items, page, pageSize, total);
+    }
+
+    // Totals over every order that matches the filter. Four small queries rather than one clever one:
+    // SQL Server can't sum a per-order subquery (an order's line count) inside an aggregate.
+    public async Task<OrderTotalsDto> GetTotalsAsync(OrderFilter filter)
+    {
+        var orders = Filter(db.Orders.AsNoTracking(), filter);
+        var lines = orders.SelectMany(o => o.Lines);
+
+        return new OrderTotalsDto(
+            Orders: await orders.CountAsync(),
+            Customers: await orders.Select(o => o.CustomerId).Distinct().CountAsync(),
+            LineItems: await lines.CountAsync(),
+            Value: await lines.SumAsync(l => l.Quantity * l.UnitPrice));   // 0 when nothing matches
+    }
+
+    // The order list's filters, shared by the list and its totals so the two always agree.
+    private static IQueryable<Order> Filter(IQueryable<Order> query, OrderFilter filter)
+    {
+        if (filter.Status is { } status)
+            query = query.Where(o => o.Status == status);   // uses IX_Orders_Status
+
+        // Search: text matches customer names that contain it; a number also matches order numbers
+        // that start with it, so 110 finds 110, 1100 to 1109, 11000 to 11099 and so on.
+        // No index can serve either (the number is compared as text), which is fine at this size.
+        var term = filter.Search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            query = term.All(char.IsAsciiDigit)
+                ? query.Where(o => o.Id.ToString().StartsWith(term) || o.Customer.Name.Contains(term))
+                : query.Where(o => o.Customer.Name.Contains(term));
+        }
+
+        // Date placed, between two days, both included.
+        if (filter.From is { } from)
+        {
+            var start = from.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(o => o.PlacedAt >= start);
+        }
+        if (filter.To is { } to)
+        {
+            var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);   // up to midnight after the last day
+            query = query.Where(o => o.PlacedAt < end);
+        }
+
+        return query;
     }
 
     public Task<OrderDetailDto?> GetByIdAsync(int id) =>
