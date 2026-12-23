@@ -1,4 +1,4 @@
-import { http } from './http';
+import { getFile, http } from './http';
 import { filterQuery, type OrderFilter } from './orders';
 import type { ItemTotals, OrderItem, PagedResult } from './types';
 
@@ -26,3 +26,6 @@ export async function getItemTotals(filter: ItemFilter) {
   const { data } = await http.get<ItemTotals>('/orders/items/totals', { params: itemQuery(filter) });
   return data;
 }
+
+// Every item the filters match, every page, as a CSV file with the list's columns.
+export const exportItems = (filter: ItemFilter) => getFile('/orders/items/export', itemQuery(filter));

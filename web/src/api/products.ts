@@ -1,4 +1,4 @@
-import { http } from './http';
+import { getFile, http } from './http';
 import type { OrderStatus, PagedResult, ProductDetails, ProductOption, ProductRow, ProductTotals } from './types';
 
 // The product list's filters: which products, and which orders their sales figures count (status, from,
@@ -53,3 +53,6 @@ export async function saveProduct(details: ProductDetails, id?: number) {
     : await http.put<ProductOption>(`/products/${id}`, details);
   return data;
 }
+
+// Every product the filters list, every page, as a CSV file with the list's columns.
+export const exportProducts = (filter: ProductFilter) => getFile('/products/export', productQuery(filter));

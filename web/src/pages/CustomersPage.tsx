@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { exportCustomers } from '../api/customers';
 import type { Customer } from '../api/types';
 import { CustomerDialog } from '../components/CatalogDialogs';
 import { commandButton, commandIcon } from '../components/CommandBar';
@@ -55,6 +56,7 @@ export function CustomersPage() {
         crumbs={[{ label: 'Customers' }, { label: 'List' }]}
         onRefresh={reloadAll}
         refreshing={loading || totals.loading}
+        csv={{ name: 'customers', rows: data?.totalCount, noun: ['customer', 'customers'], load: () => exportCustomers(filter) }}
         commands={
           <>
             <button type="button" onClick={() => setEditing('new')} className={commandButton}>

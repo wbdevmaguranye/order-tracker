@@ -1,4 +1,4 @@
-import { http } from './http';
+import { getFile, http } from './http';
 import type { Customer, CustomerDetails, CustomerOption, CustomerRow, CustomerTotals, OrderStatus, PagedResult } from './types';
 
 // The customer list's filters: which customers, and which of their orders the figures count (status,
@@ -53,3 +53,6 @@ export async function saveCustomer(details: CustomerDetails, id?: number) {
     : await http.put<Customer>(`/customers/${id}`, details);
   return data;
 }
+
+// Every customer the filters list, every page, as a CSV file with the list's columns.
+export const exportCustomers = (filter: CustomerFilter) => getFile('/customers/export', customerQuery(filter));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { getMatchingOrders } from '../api/orders';
+import { exportOrders, getMatchingOrders } from '../api/orders';
 import type { SelectedOrder } from '../api/types';
 import { BulkOutcomeNotice, BulkStatusCommands, type BulkOutcome } from '../components/BulkStatusCommands';
 import { commandButton, commandIcon, CommandDivider } from '../components/CommandBar';
@@ -77,6 +77,7 @@ export function OrdersPage() {
         totals.reload();
       }}
       refreshing={loading || totals.loading}
+      csv={{ name: 'orders', rows: data?.totalCount, noun: ['order', 'orders'], load: () => exportOrders(filter) }}
       commands={
         <>
           {/* With the list's address, so the new order's breadcrumb (and Back, once it's placed) return here. */}

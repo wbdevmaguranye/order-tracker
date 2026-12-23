@@ -1,3 +1,4 @@
+import { exportItems } from '../api/items';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ItemsTable } from '../components/ItemsTable';
 import { ItemTotalsBar } from '../components/ItemTotalsBar';
@@ -33,6 +34,7 @@ export function ItemsPage() {
         totals.reload();
       }}
       refreshing={loading || totals.loading}
+      csv={{ name: 'order-items', rows: data?.totalCount, noun: ['item', 'items'], load: () => exportItems(filter) }}
       filters={
         <>
           <ProductFilterField productIds={productIds} setFilters={setFilters} />

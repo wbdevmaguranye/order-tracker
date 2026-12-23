@@ -1,4 +1,4 @@
-import { http } from './http';
+import { getFile, http } from './http';
 import type {
   AddLineRequest,
   AddressInput,
@@ -116,3 +116,7 @@ export async function placeOrder(body: PlaceOrderRequest) {
   const { data } = await http.post<{ id: number }>('/orders', body);
   return data;
 }
+
+// Every order the filters match, every page, as a CSV file with the list's columns. Turned down (400)
+// when more than MAX_EXPORT_ROWS match.
+export const exportOrders = (filter: OrderFilter) => getFile('/orders/export', filterQuery(filter));

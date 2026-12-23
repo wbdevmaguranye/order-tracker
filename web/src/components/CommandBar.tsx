@@ -11,9 +11,9 @@ export const commandButton =
 // A command's icon, grey unless the command gives it a colour.
 export const commandIcon = 'size-4 shrink-0 text-gray-500 group-disabled:text-current dark:text-gray-400';
 
-// The words of a tool (Refresh, Copy link): shown when the bar is 72rem wide or more (a screen about
-// 1,400px wide). Narrower, the tool is just its icon, named by aria-label and with a tooltip.
-const toolLabel = 'hidden @6xl:inline';
+// The words of a tool (Refresh, Export CSV, Copy link): shown when the bar is 72rem wide or more (a screen
+// about 1,400px wide). Narrower, the tool is just its icon, named by aria-label and with a tooltip.
+export const toolLabel = 'hidden @6xl:inline';
 
 // A thin upright line between groups of commands, level with their middle (the bar lines things up at the top).
 export function CommandDivider() {
@@ -22,15 +22,16 @@ export function CommandDivider() {
 
 interface CommandBarProps {
   children?: ReactNode;     // the page's own commands, after Refresh
+  tools?: ReactNode;        // the page's own tools, before Copy link, such as Export CSV
   onRefresh?: () => void;   // none on a page with nothing to load again, such as a new order's
   refreshing?: boolean;     // the page is loading: the refresh icon turns
   className?: string;
 }
 
 // The bar across the top of a page: on the left, commands that act on the page's rows; on the far right,
-// tools for the page itself, such as copying a link to it. Sharing and permissions join them there once
-// people sign in.
-export function CommandBar({ children, onRefresh, refreshing, className }: CommandBarProps) {
+// tools for the page itself, such as exporting the list or copying a link to it. Sharing and permissions
+// join them there once people sign in.
+export function CommandBar({ children, tools, onRefresh, refreshing, className }: CommandBarProps) {
   return (
     <div
       className={cn(
@@ -63,6 +64,7 @@ export function CommandBar({ children, onRefresh, refreshing, className }: Comma
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 pl-4">
+        {tools}
         <CopyLinkCommand />
       </div>
     </div>
