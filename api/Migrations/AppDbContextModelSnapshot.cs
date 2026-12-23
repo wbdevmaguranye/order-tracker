@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223141546_AddShippingDetails";
+    public override string LastMigrationId => "20261223143125_AddOrderEdits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -186,6 +186,40 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                         PlacedAt = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                         Status = "Cancelled"
                     });
+            });
+
+        modelBuilder.Entity("Api.Entities.OrderEdit", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("ChangedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Field")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("NewValue")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("OldValue")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int>("OrderId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.ToTable("OrderEdits");
             });
 
         modelBuilder.Entity("Api.Entities.OrderLine", b =>
@@ -382,6 +416,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Customer");
             });
 
+        modelBuilder.Entity("Api.Entities.OrderEdit", b =>
+            {
+                b.HasOne("Api.Entities.Order", null)
+                    .WithMany("Edits")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Api.Entities.OrderLine", b =>
             {
                 b.HasOne("Api.Entities.Order", null)
@@ -415,6 +458,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Api.Entities.Order", b =>
             {
+                b.Navigation("Edits");
+
                 b.Navigation("Lines");
 
                 b.Navigation("StatusChanges");

@@ -28,6 +28,16 @@ export interface OrderStatusChange {
   note: string | null;
 }
 
+// A change to an order's address or tracking, each value as text as it read then. from null: it was
+// added; to null: it was removed.
+export interface OrderEdit {
+  id: number;
+  field: 'ShippingAddress' | 'Tracking';
+  from: string | null;
+  to: string | null;
+  changedAt: string;
+}
+
 // Where an order goes. Name: who it's for, when that isn't the customer.
 export interface Address {
   name: string | null;
@@ -57,11 +67,12 @@ export interface OrderDetail {
   lines: OrderLine[];
   total: number;
   history: OrderStatusChange[];   // recorded changes, oldest first; ones made before history was kept are missing
+  edits: OrderEdit[];             // changes to its address and tracking, oldest first
   nextStatuses: OrderStatus[];    // what the status may change to now (the API's rules)
   shippingAddress: Address | null;   // null until it's given
   carrier: string | null;
   trackingNumber: string | null;
-  canEditAddress: boolean;        // until it ships (the API's rules)
+  canEditAddress: boolean;        // until it ships, or after if none was given (the API's rules)
   canEditTracking: boolean;       // from picking on, and not once cancelled
 }
 

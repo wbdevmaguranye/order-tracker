@@ -113,7 +113,8 @@ app.MapPatch("/orders/{id}/status", async (int id, UpdateStatusRequest request, 
             _ => throw new UnreachableException(),
         });
 
-// Where the order goes: until it ships (OrderStatusRules.CanEditAddress). Answers with the order.
+// Where the order goes: until it ships, or after if none was given (OrderStatusRules.CanEditAddress).
+// The change goes in the order's log. Answers with the order.
 app.MapPut("/orders/{id}/shipping-address", async (int id, AddressRequest request, OrderService service) =>
     request.Validate() is { } problem
         ? Results.BadRequest(problem)
@@ -121,13 +122,13 @@ app.MapPut("/orders/{id}/shipping-address", async (int id, AddressRequest reques
         {
             OrderEditResult.Changed => Results.Ok(await service.GetByIdAsync(id)),
             OrderEditResult.NotFound => Results.NotFound(),
-            OrderEditResult.NotAllowed => Results.Conflict("The address can't change any more: this order has shipped or been cancelled."),
+            OrderEditResult.NotAllowed => Results.Conflict("The address can't change once an order has shipped with one, or been cancelled."),
             OrderEditResult.Moved => Results.Conflict("Someone changed this order's status while you were editing: look at it again."),
             _ => throw new UnreachableException(),
         });
 
 // Who delivers the order and their tracking number: from picking on (OrderStatusRules.CanEditTracking).
-// Both blank clears them. Answers with the order.
+// Both blank clears them. The change goes in the order's log. Answers with the order.
 app.MapPut("/orders/{id}/tracking", async (int id, TrackingRequest request, OrderService service) =>
     request.Validate() is { } problem
         ? Results.BadRequest(problem)

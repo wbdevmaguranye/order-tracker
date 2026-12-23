@@ -119,6 +119,10 @@ public class OrderService(AppDbContext db)
                 o.StatusChanges
                     .OrderBy(c => c.Id)              // the order they were made in
                     .Select(c => new OrderStatusChangeDto(c.Id, c.FromStatus, c.ToStatus, c.ChangedAt, c.Note))
+                    .ToList(),
+                o.Edits
+                    .OrderBy(e => e.Id)
+                    .Select(e => new OrderEditDto(e.Id, e.Field, e.OldValue, e.NewValue, e.ChangedAt))
                     .ToList()))
             .FirstOrDefaultAsync();
 
@@ -135,12 +139,13 @@ public class OrderService(AppDbContext db)
         if (order.Status != request.From) return StatusChangeResult.Moved;
         if (!OrderStatusRules.CanChange(order.Status, request.To)) return StatusChangeResult.NotAllowed;
 
+        var now = DateTime.UtcNow;                   // like PlacedAt on a new order
         db.OrderStatusChanges.Add(new OrderStatusChange
         {
             OrderId = id,
             FromStatus = order.Status,
             ToStatus = request.To,
-            ChangedAt = DateTime.UtcNow,             // like PlacedAt on a new order
+            ChangedAt = now,
             Note = note,
         });
         order.Status = request.To;
@@ -149,20 +154,25 @@ public class OrderService(AppDbContext db)
         // Given, they replace any from picking; left out, those stay.
         if (request.To == OrderStatus.Shipped)
         {
-            order.Carrier = Input.Clean(request.Carrier) ?? order.Carrier;
-            order.TrackingNumber = Input.Clean(request.TrackingNumber) ?? order.TrackingNumber;
+            SetTracking(
+                order,
+                Input.Clean(request.Carrier) ?? order.Carrier,
+                Input.Clean(request.TrackingNumber) ?? order.TrackingNumber,
+                now);
         }
 
         return await SaveAsync() ? StatusChangeResult.Changed : StatusChangeResult.Moved;
     }
 
-    // Where the order goes, while OrderStatusRules allow it (until it ships).
+    // Where the order goes, while OrderStatusRules allow it: until it ships, or after if none was given.
     public async Task<OrderEditResult> SetShippingAddressAsync(int id, Address address)
     {
         var order = await db.Orders.FindAsync(id);
         if (order is null) return OrderEditResult.NotFound;
-        if (!OrderStatusRules.CanEditAddress(order.Status)) return OrderEditResult.NotAllowed;
+        if (!OrderStatusRules.CanEditAddress(order.Status, order.ShippingAddress is not null))
+            return OrderEditResult.NotAllowed;
 
+        Log(order, OrderEditField.ShippingAddress, order.ShippingAddress?.OnOneLine(), address.OnOneLine(), DateTime.UtcNow);
         order.ShippingAddress = address;
         return await SaveAsync() ? OrderEditResult.Changed : OrderEditResult.Moved;
     }
@@ -174,9 +184,24 @@ public class OrderService(AppDbContext db)
         if (order is null) return OrderEditResult.NotFound;
         if (!OrderStatusRules.CanEditTracking(order.Status)) return OrderEditResult.NotAllowed;
 
-        order.Carrier = Input.Clean(request.Carrier);
-        order.TrackingNumber = Input.Clean(request.TrackingNumber);
+        SetTracking(order, Input.Clean(request.Carrier), Input.Clean(request.TrackingNumber), DateTime.UtcNow);
         return await SaveAsync() ? OrderEditResult.Changed : OrderEditResult.Moved;
+    }
+
+    private static void SetTracking(Order order, string? carrier, string? trackingNumber, DateTime at)
+    {
+        Log(order, OrderEditField.Tracking,
+            Order.TrackingText(order.Carrier, order.TrackingNumber), Order.TrackingText(carrier, trackingNumber), at);
+        order.Carrier = carrier;
+        order.TrackingNumber = trackingNumber;
+    }
+
+    // Records a change to the order's details in its log, saved with the change itself. Saved as it was
+    // (the same address again), nothing changed, so there's nothing to record.
+    private static void Log(Order order, OrderEditField field, string? before, string? after, DateTime at)
+    {
+        if (before == after) return;
+        order.Edits.Add(new OrderEdit { Field = field, OldValue = before, NewValue = after, ChangedAt = at });
     }
 
     // Saves the changes to a tracked order. False: its status changed between our read and this save
@@ -221,12 +246,12 @@ public class OrderService(AppDbContext db)
             .ToDictionaryAsync(p => p.Id, p => p.Price);
         if (prices.Count != productIds.Count) return null;   // an unknown product
 
+        var now = DateTime.UtcNow;
         var order = new Order
         {
             CustomerId = request.CustomerId,
             Status = OrderStatus.New,
-            PlacedAt = DateTime.UtcNow,
-            ShippingAddress = request.ShippingAddress?.ToAddress(),   // checked by the endpoint
+            PlacedAt = now,
             Lines = request.Lines.Select(l => new OrderLine
             {
                 ProductId = l.ProductId,
@@ -234,6 +259,13 @@ public class OrderService(AppDbContext db)
                 UnitPrice = prices[l.ProductId]   // copy today's price onto the line
             }).ToList()
         };
+        // Its address, if it came with one (checked by the endpoint): in the log too, so a later change
+        // shows what it was at first.
+        if (request.ShippingAddress?.ToAddress() is { } address)
+        {
+            Log(order, OrderEditField.ShippingAddress, null, address.OnOneLine(), now);
+            order.ShippingAddress = address;
+        }
 
         db.Orders.Add(order);
         await db.SaveChangesAsync();   // the order and all its lines, saved together

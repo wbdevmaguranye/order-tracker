@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
+    public DbSet<OrderEdit> OrderEdits => Set<OrderEdit>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -46,6 +47,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<OrderStatusChange>().Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
         b.Entity<OrderStatusChange>().Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
         b.Entity<OrderStatusChange>().Property(c => c.Note).HasMaxLength(OrderStatusChange.NoteMaxLength);
+
+        b.Entity<OrderEdit>().Property(e => e.Field).HasConversion<string>().HasMaxLength(20);
+        b.Entity<OrderEdit>().Property(e => e.OldValue).HasMaxLength(OrderEdit.ValueMaxLength);
+        b.Entity<OrderEdit>().Property(e => e.NewValue).HasMaxLength(OrderEdit.ValueMaxLength);
 
         b.Entity<OrderLine>().Property(l => l.UnitPrice).HasPrecision(10, 2);
 

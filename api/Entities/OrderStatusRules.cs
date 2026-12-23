@@ -18,8 +18,12 @@ public static class OrderStatusRules
 
     public static bool CanChange(OrderStatus from, OrderStatus to) => next[from].Contains(to);
 
-    // The shipping address can change until the order ships: after that, it's where the order went.
-    public static bool CanEditAddress(OrderStatus status) => status is OrderStatus.New or OrderStatus.Picking;
+    // The shipping address can change until the order ships: after that, it's where the order went. One
+    // that was never given can still be added to a shipped or delivered order, to complete the record; once
+    // it's there, it stays. A cancelled order goes nowhere.
+    public static bool CanEditAddress(OrderStatus status, bool hasAddress) =>
+        status is OrderStatus.New or OrderStatus.Picking
+        || (!hasAddress && status is OrderStatus.Shipped or OrderStatus.Delivered);
 
     // The carrier and tracking number can be given from picking on (a label is often printed while
     // packing), and corrected after shipping; not on a new or cancelled order.

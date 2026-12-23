@@ -21,19 +21,23 @@ public record OrderLineDto(int ProductId, string Product, string Sku, int Quanti
 
 public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, DateTime ChangedAt, string? Note);
 
+// A change to the order's address or tracking, as text. From null: it was added; To null: removed.
+public record OrderEditDto(int Id, OrderEditField Field, string? From, string? To, DateTime ChangedAt);
+
 // History: the recorded status changes, oldest first. Changes made before history was kept aren't in
-// it, so it can have gaps (the page shows them). NextStatuses: what the status may change to now.
-// CustomerId: to fetch the customer's details and other orders. ShippingAddress: null until it's given.
+// it, so it can have gaps (the page shows them). Edits: the changes to its address and tracking, oldest
+// first. NextStatuses: what the status may change to now. CustomerId: to fetch the customer's details and
+// other orders. ShippingAddress: null until it's given.
 public record OrderDetailDto(
     int Id, int CustomerId, string Customer, OrderStatus Status, DateTime PlacedAt, string? Note,
     Address? ShippingAddress, string? Carrier, string? TrackingNumber,
-    List<OrderLineDto> Lines, List<OrderStatusChangeDto> History)
+    List<OrderLineDto> Lines, List<OrderStatusChangeDto> History, List<OrderEditDto> Edits)
 {
     public decimal Total => Lines.Sum(l => l.Quantity * l.UnitPrice);
     public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
 
     // What the page may edit now (OrderStatusRules), so it offers only what will be accepted.
-    public bool CanEditAddress => OrderStatusRules.CanEditAddress(Status);
+    public bool CanEditAddress => OrderStatusRules.CanEditAddress(Status, ShippingAddress is not null);
     public bool CanEditTracking => OrderStatusRules.CanEditTracking(Status);
 }
 

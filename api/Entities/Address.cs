@@ -10,4 +10,8 @@ public record Address(string? Name, string Line1, string? Line2, string City, st
     public const int CityMaxLength = 60;
     public const int PostcodeMaxLength = 12;
     public const int CountryMaxLength = 60;
+
+    // The address on one line, as the order's log keeps it: "1 High Street, Leeds, LS1 4AB, United Kingdom".
+    public string OnOneLine() =>
+        string.Join(", ", new[] { Name, Line1, Line2, City, Postcode, Country }.Where(part => part is not null));
 }
