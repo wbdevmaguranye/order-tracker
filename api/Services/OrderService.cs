@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Linq.Expressions;
 using Api.Data;
 using Api.Dtos;
 using Api.Entities;
@@ -17,19 +18,32 @@ public class OrderService(AppDbContext db)
 
         var total = await query.CountAsync();        // round trip 1: how many in total
 
-        var items = await query                      // round trip 2: just this page
-            .OrderByDescending(o => o.PlacedAt)
-            .ThenByDescending(o => o.Id)             // tie-breaker: a stable order across pages
+        var items = await Newest(query)              // round trip 2: just this page
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(o => new OrderSummaryDto(
-                o.Id, o.Customer.Name, o.Status, o.PlacedAt,
-                o.Lines.Sum(l => l.Quantity * l.UnitPrice),
-                o.Lines.Count))
+            .Select(Summary)
             .ToListAsync();
 
         return new PagedResult<OrderSummaryDto>(items, page, pageSize, total);
     }
+
+    // Every order the filter matches, as the list has them, for a CSV file. Null when more than `max`
+    // match. (One query: it reads one past the limit.)
+    public async Task<List<OrderSummaryDto>?> ExportAsync(OrderFilter filter, int max)
+    {
+        var rows = await Newest(Filter(db.Orders.AsNoTracking(), filter)).Take(max + 1).Select(Summary).ToListAsync();
+        return rows.Count > max ? null : rows;
+    }
+
+    // The list's order: newest first, then by number, a stable order across pages.
+    private static IOrderedQueryable<Order> Newest(IQueryable<Order> orders) =>
+        orders.OrderByDescending(o => o.PlacedAt).ThenByDescending(o => o.Id);
+
+    // A row of the list.
+    private static readonly Expression<Func<Order, OrderSummaryDto>> Summary = o => new OrderSummaryDto(
+        o.Id, o.Customer.Name, o.Status, o.PlacedAt,
+        o.Lines.Sum(l => l.Quantity * l.UnitPrice),
+        o.Lines.Count);
 
     // Totals over every order that matches the filter. Four small queries rather than one clever one:
     // SQL Server can't sum a per-order subquery (an order's line count) inside an aggregate.

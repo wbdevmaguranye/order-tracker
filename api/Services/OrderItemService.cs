@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Api.Data;
 using Api.Dtos;
 using Api.Entities;
@@ -17,20 +18,32 @@ public class OrderItemService(AppDbContext db)
 
         var total = await items.CountAsync();
 
-        var rows = await items
-            .OrderByDescending(i => i.Order.PlacedAt)   // the same order as the order list...
-            .ThenByDescending(i => i.Order.Id)
-            .ThenBy(i => i.Line.Id)                      // ...and an order's lines in the order they were added
+        var rows = await Sorted(items)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(i => new OrderItemDto(
-                i.Line.Id, i.Order.Id, i.Order.Customer.Name, i.Order.Status, i.Order.PlacedAt,
-                i.Line.Product.Name, i.Line.Product.Sku, i.Line.Quantity, i.Line.UnitPrice,
-                i.Line.Quantity * i.Line.UnitPrice))
+            .Select(Row)
             .ToListAsync();
 
         return new PagedResult<OrderItemDto>(rows, page, pageSize, total);
     }
+
+    // Every item the filter matches, as the list has them, for a CSV file. Null when more than `max`
+    // match. (One query: it reads one past the limit.)
+    public async Task<List<OrderItemDto>?> ExportAsync(ItemFilter filter, int max)
+    {
+        var rows = await Sorted(Items(filter)).Take(max + 1).Select(Row).ToListAsync();
+        return rows.Count > max ? null : rows;
+    }
+
+    // The same order as the order list, and an order's lines in the order they were added.
+    private static IOrderedQueryable<OrderAndLine> Sorted(IQueryable<OrderAndLine> items) =>
+        items.OrderByDescending(i => i.Order.PlacedAt).ThenByDescending(i => i.Order.Id).ThenBy(i => i.Line.Id);
+
+    // A row of the list.
+    private static readonly Expression<Func<OrderAndLine, OrderItemDto>> Row = i => new OrderItemDto(
+        i.Line.Id, i.Order.Id, i.Order.Customer.Name, i.Order.Status, i.Order.PlacedAt,
+        i.Line.Product.Name, i.Line.Product.Sku, i.Line.Quantity, i.Line.UnitPrice,
+        i.Line.Quantity * i.Line.UnitPrice);
 
     // Totals over every item that matches the filter, not just one page.
     public async Task<ItemTotalsDto> GetTotalsAsync(ItemFilter filter)

@@ -18,20 +18,42 @@ public class CustomerService(AppDbContext db)
 
         var total = await customers.CountAsync();                // round trip 1: how many in total
 
-        var pageCustomers = await customers                      // round trip 2: this page's customers
-            .OrderBy(c => c.Name)
-            .ThenBy(c => c.Id)                                   // tie-breaker: a stable order across pages
+        var pageCustomers = await ByName(customers)              // round trip 2: this page's customers
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        // Round trips 3 and 4: just those customers' orders, and the lines of those orders, each added up
-        // in one pass, a group a customer. Orders are counted from the orders themselves, so an order with
-        // no lines still counts, as on the order list. (Two queries: SQL Server can't add up the lines of
-        // each order inside a count of orders.)
+        // Round trips 3 and 4: just those customers' orders.
         var ids = pageCustomers.Select(c => c.Id).ToArray();
-        var orders = Orders(filter).Where(o => ids.Contains(o.CustomerId));
+        var rows = await WithFiguresAsync(pageCustomers, Orders(filter).Where(o => ids.Contains(o.CustomerId)));
 
+        return new PagedResult<CustomerListDto>(rows, page, pageSize, total);
+    }
+
+    // Every customer the filter lists, with their figures, for a CSV file. Null when more than `max` are
+    // listed. The figures come from every order the filter counts, in one pass, rather than a list of
+    // thousands of customer ids.
+    public async Task<List<CustomerListDto>?> ExportAsync(CustomerFilter filter, int max)
+    {
+        var customers = await ByName(Customers(filter)).Take(max + 1).ToListAsync();
+        if (customers.Count > max) return null;
+
+        var orders = Orders(filter);
+        if (filter.CustomerIds is { Length: > 0 } customerIds)
+            orders = orders.Where(o => customerIds.Contains(o.CustomerId));
+        return await WithFiguresAsync(customers, orders);
+    }
+
+    // The list's order: by name, then by id, a stable order across pages.
+    private static IOrderedQueryable<Customer> ByName(IQueryable<Customer> customers) =>
+        customers.OrderBy(c => c.Name).ThenBy(c => c.Id);
+
+    // The customers with their figures from `orders` (theirs, or more), and the lines of those orders,
+    // each added up in one pass, a group a customer. Orders are counted from the orders themselves, so an
+    // order with no lines still counts, as on the order list. (Two queries: SQL Server can't add up the
+    // lines of each order inside a count of orders.)
+    private static async Task<List<CustomerListDto>> WithFiguresAsync(List<Customer> customers, IQueryable<Order> orders)
+    {
         var orderFigures = await orders
             .GroupBy(o => o.CustomerId)
             .Select(g => new { CustomerId = g.Key, Orders = g.Count(), LastOrderedAt = g.Max(o => o.PlacedAt) })
@@ -49,7 +71,7 @@ public class CustomerService(AppDbContext db)
             .ToDictionaryAsync(g => g.CustomerId);
 
         // A customer with no orders the filter counts has no group: zeros, and no date.
-        var rows = pageCustomers
+        return customers
             .Select(c =>
             {
                 orderFigures.TryGetValue(c.Id, out var o);
@@ -59,8 +81,6 @@ public class CustomerService(AppDbContext db)
                     o?.Orders ?? 0, l?.Units ?? 0, l?.Revenue ?? 0m, o?.LastOrderedAt);
             })
             .ToList();
-
-        return new PagedResult<CustomerListDto>(rows, page, pageSize, total);
     }
 
     // Totals over every customer that matches the filter, not just one page.

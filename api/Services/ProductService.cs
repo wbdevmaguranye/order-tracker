@@ -24,11 +24,32 @@ public class ProductService(AppDbContext db)
             .Take(pageSize)
             .ToListAsync();
 
-        // Round trip 3: the sales of just those products, added up in one pass, a group a product.
-        // (A subquery a figure a product read every line again for each one: 10 to 30 times slower.)
+        // Round trip 3: the sales of just those products.
         var ids = pageProducts.Select(p => p.Id).ToArray();
-        var sales = await Sales(filter)
-            .Where(s => ids.Contains(s.ProductId))
+        var rows = await WithSalesAsync(pageProducts, Sales(filter).Where(s => ids.Contains(s.ProductId)));
+
+        return new PagedResult<ProductListDto>(rows, page, pageSize, total);
+    }
+
+    // Every product the filter lists, with its sales, for a CSV file, by SKU as on the list. Null when
+    // more than `max` are listed. The sales come from every line the filter counts, in one pass, rather
+    // than a list of thousands of product ids.
+    public async Task<List<ProductListDto>?> ExportAsync(ProductFilter filter, int max)
+    {
+        var products = await Products(filter).OrderBy(p => p.Sku).Take(max + 1).ToListAsync();
+        if (products.Count > max) return null;
+
+        var sales = Sales(filter);
+        if (filter.ProductIds is { Length: > 0 } productIds)
+            sales = sales.Where(s => productIds.Contains(s.ProductId));
+        return await WithSalesAsync(products, sales);
+    }
+
+    // The products with their figures from `sales` (theirs, or more), added up in one pass, a group a
+    // product. (A subquery a figure a product read every line again for each one: 10 to 30 times slower.)
+    private static async Task<List<ProductListDto>> WithSalesAsync(List<Product> products, IQueryable<Sale> lines)
+    {
+        var sales = await lines
             .GroupBy(s => s.ProductId)
             .Select(g => new
             {
@@ -41,13 +62,11 @@ public class ProductService(AppDbContext db)
             .ToDictionaryAsync(s => s.ProductId);
 
         // A product with no sales the filter counts has no group: zeros, and no date.
-        var rows = pageProducts
+        return products
             .Select(p => sales.TryGetValue(p.Id, out var s)
                 ? new ProductListDto(p.Id, p.Sku, p.Name, p.Price, s.Orders, s.Units, s.Revenue, s.LastOrderedAt)
                 : new ProductListDto(p.Id, p.Sku, p.Name, p.Price, 0, 0, 0m, null))
             .ToList();
-
-        return new PagedResult<ProductListDto>(rows, page, pageSize, total);
     }
 
     // Totals over every product that matches the filter, not just one page.

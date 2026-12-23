@@ -72,6 +72,11 @@ app.MapGet("/orders", (OrderService service, [AsParameters] OrderFilter filter, 
 app.MapGet("/orders/totals", (OrderService service, [AsParameters] OrderFilter filter) =>
     service.GetTotalsAsync(filter));
 
+// Each list as a CSV file, for a spreadsheet: every row its filters match (not just a page), with the
+// list's columns (CsvColumns). 400 when more than Csv.MaxRows match.
+app.MapGet("/orders/export", async (OrderService service, [AsParameters] OrderFilter filter) =>
+    CsvFile("orders", await service.ExportAsync(filter, Csv.MaxRows), CsvColumns.Orders));
+
 // Pick list choices: order numbers starting with `search`; customers whose name contains it (or by ids).
 app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 20) =>
     service.LookupAsync(search, limit));
@@ -90,6 +95,9 @@ app.MapGet("/customers", (CustomerService service, [AsParameters] CustomerFilter
 
 app.MapGet("/customers/totals", (CustomerService service, [AsParameters] CustomerFilter filter) =>
     service.GetTotalsAsync(filter));
+
+app.MapGet("/customers/export", async (CustomerService service, [AsParameters] CustomerFilter filter) =>
+    CsvFile("customers", await service.ExportAsync(filter, Csv.MaxRows), CsvColumns.Customers));
 
 // Pick list choices: customers whose name contains `search` (or by ids).
 app.MapGet("/customers/lookup", (CustomerService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
@@ -115,6 +123,9 @@ app.MapGet("/products", (ProductService service, [AsParameters] ProductFilter fi
 app.MapGet("/products/totals", (ProductService service, [AsParameters] ProductFilter filter) =>
     service.GetTotalsAsync(filter));
 
+app.MapGet("/products/export", async (ProductService service, [AsParameters] ProductFilter filter) =>
+    CsvFile("products", await service.ExportAsync(filter, Csv.MaxRows), CsvColumns.Products));
+
 // Pick list choices: products whose name or SKU contains `search` (or by ids).
 app.MapGet("/products/lookup", (ProductService service, string? search, [FromQuery] int[]? ids, int limit = 20) =>
     service.FindAsync(search, ids, limit));
@@ -138,6 +149,9 @@ app.MapGet("/orders/items", (OrderItemService service, [AsParameters] ItemFilter
 
 app.MapGet("/orders/items/totals", (OrderItemService service, [AsParameters] ItemFilter filter) =>
     service.GetTotalsAsync(filter));
+
+app.MapGet("/orders/items/export", async (OrderItemService service, [AsParameters] ItemFilter filter) =>
+    CsvFile("order-items", await service.ExportAsync(filter, Csv.MaxRows), CsvColumns.Items));
 
 app.MapGet("/orders/{id}", async (int id, OrderService service) =>
     await service.GetByIdAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());
@@ -266,6 +280,13 @@ app.MapGet("/postcodes/{postcode}", async (string postcode, PostcodeService serv
 });
 
 app.Run();
+
+// A list's rows as a CSV file to download, named for the list and the day: orders-2026-12-23.csv. Rows
+// null: more than one file holds.
+static IResult CsvFile<T>(string name, List<T>? rows, IReadOnlyList<CsvColumn<T>> columns) =>
+    rows is null
+        ? Results.BadRequest($"More than {Csv.MaxRows:N0} rows match: narrow the filters to export them.")
+        : Results.File(Csv.Write(rows, columns), "text/csv; charset=utf-8", $"{name}-{DateTime.UtcNow:yyyy-MM-dd}.csv");
 
 // The answer to saving a customer or product (`what`): it as saved, put as `saved` says; or why it wasn't.
 static IResult SaveAnswer<T>(SaveResult<T> result, string what, Func<T, IResult> saved) where T : class => result.Outcome switch
