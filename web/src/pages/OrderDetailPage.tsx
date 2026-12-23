@@ -1,39 +1,61 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/http';
-import type { CustomerRow, OrderDetail, OrderStatus, OrderSummary, PagedResult } from '../api/types';
+import type { CustomerRow, OrderDetail, OrderSummary, PagedResult } from '../api/types';
 import { CommandBar } from '../components/CommandBar';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { OrderLog } from '../components/OrderLog';
 import { OrderStatusActions } from '../components/OrderStatusActions';
 import { OrderStatusBadge, OrderStatusChip } from '../components/OrderStatusBadge';
-import { OrderTimeline, type TimelineEvent } from '../components/OrderTimeline';
+import { OrderTimeline } from '../components/OrderTimeline';
 import { PageTitle, type Crumb } from '../components/PageTitle';
 import { ShippingCard } from '../components/ShippingCard';
+import { TabbedCard } from '../components/Tabs';
 import { readBackTo } from '../hooks/useBackTo';
 import { useCustomer } from '../hooks/useCustomers';
 import { useCustomerOrders, useOrder } from '../hooks/useOrders';
-import { card, cardHeading } from '../lib/cards';
+import { card, cardHeading, tableHead } from '../lib/cards';
 import { cn } from '../lib/cn';
 import { formatAgo, formatCount, formatCountOf, formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { customerOrdersPath, orderPath, parseOrderId, productItemsPath } from '../lib/paths';
 
-const tableHead =
-  'bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400';
 const link = 'text-blue-600 hover:underline dark:text-blue-400';
 const muted = 'text-gray-500 dark:text-gray-400';
 
 // How many of the customer's other orders the page lists.
 const OTHER_ORDERS = 5;
 
-// One order: its lines, the customer and their other orders, a summary, where it's going (shipping) and
-// the status timeline. Its status changes are on the command bar, where the order list has them.
+// The tabs under the order's boxes. The one showing is in the address (?tab=log), so a copied link or a
+// refresh opens it again; with none, the line items.
+type DetailTab = 'lines' | 'log' | 'timeline';
+const readTab = (value: string | null): DetailTab => (value === 'log' || value === 'timeline' ? value : 'lines');
+
+// One order: who it's for, a summary and where it's going (shipping) in three boxes along the top; the
+// customer's other orders under them; then tabs with its lines, its log of changes and the timeline of its
+// statuses. Its status changes are on the command bar, where the order list has them.
 export function OrderDetailPage() {
   const { id: idParam } = useParams();
   const id = parseOrderId(idParam);
   const { state } = useLocation();
   const back = readBackTo(state);
   const { data, error, loading, reload, setData } = useOrder(id);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = readTab(searchParams.get('tab'));
+
+  // In place of the address's tab, so Back leaves the order rather than stepping through its tabs. The
+  // link state goes with it: it's how the breadcrumb knows the list the order was opened from.
+  function selectTab(next: DetailTab) {
+    setSearchParams(
+      prev => {
+        const params = new URLSearchParams(prev);
+        if (next === 'lines') params.delete('tab');
+        else params.set('tab', next);
+        return params;
+      },
+      { replace: true, state },
+    );
+  }
 
   // Moving from one order to another: don't show the previous order's data. Fetching the same order
   // again (after someone else changed its status) keeps it on screen until the new copy comes.
@@ -85,20 +107,9 @@ export function OrderDetailPage() {
       ) : !order ? (
         <p className={muted}>Loading order…</p>
       ) : (
-        <div className="mt-1 grid items-start gap-4 lg:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-            <LinesCard order={order} />
-            <OtherOrdersCard
-              order={order}
-              orders={customerOrders.data}
-              failed={!!customerOrders.error}
-              linkState={state}
-            />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-4">
-            <SummaryCard order={order} />
-            <ShippingCard order={order} onChanged={setData} onStale={reload} />
+        <div className="@container mt-1 flex flex-col gap-4">
+          {/* Three across on a wide page, the boxes in a row as tall as the tallest; two, then one, as it narrows. */}
+          <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
             <CustomerCard
               order={order}
               // Only once it's this order's customer: moving to another customer's order, the last one's
@@ -106,13 +117,35 @@ export function OrderDetailPage() {
               customer={customer.data?.id === order.customerId ? customer.data : undefined}
               failed={!!customer.error}
             />
-            <section className={card}>
-              <h2 className={cn(cardHeading, 'font-medium')}>Timeline</h2>
-              <div className="p-4">
-                <OrderTimeline events={timelineEvents(order)} />
-              </div>
-            </section>
+            <SummaryCard order={order} />
+            <ShippingCard order={order} onChanged={setData} onStale={reload} />
           </div>
+
+          <OtherOrdersCard
+            order={order}
+            orders={customerOrders.data}
+            failed={!!customerOrders.error}
+            linkState={state}
+          />
+
+          <TabbedCard
+            label="Order details"
+            tabs={[
+              { id: 'lines', label: 'Line items', count: order.lines.length },
+              { id: 'log', label: 'Log', count: 1 + order.history.length + order.edits.length },
+              { id: 'timeline', label: 'Timeline' },
+            ]}
+            selected={tab}
+            onSelect={selectTab}
+          >
+            {tab === 'lines' ? (
+              <LinesTable order={order} />
+            ) : tab === 'log' ? (
+              <OrderLog order={order} />
+            ) : (
+              <OrderTimeline order={order} />
+            )}
+          </TabbedCard>
         </div>
       )}
     </div>
@@ -121,64 +154,61 @@ export function OrderDetailPage() {
 
 // What was ordered: each product (a link to every order line for it), its SKU for picking, and the
 // quantities and prices, with the units and total at the foot.
-function LinesCard({ order }: { order: OrderDetail }) {
+function LinesTable({ order }: { order: OrderDetail }) {
   const units = order.lines.reduce((n, l) => n + l.quantity, 0);
   return (
-    <section className={cn(card, 'overflow-x-auto')}>
-      <h2 className={cn(cardHeading, 'font-medium')}>Lines</h2>
-      <table className="min-w-full text-sm">
-        <thead className={tableHead}>
+    <table className="min-w-full text-sm">
+      <thead className={tableHead}>
+        <tr>
+          <th className="px-4 py-2 font-medium">Product</th>
+          <th className="px-4 py-2 font-medium">SKU</th>
+          <th className="px-4 py-2 text-right font-medium">Qty</th>
+          <th className="px-4 py-2 text-right font-medium">Unit price</th>
+          <th className="px-4 py-2 text-right font-medium">Line total</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+        {order.lines.length === 0 ? (
           <tr>
-            <th className="px-4 py-2 font-medium">Product</th>
-            <th className="px-4 py-2 font-medium">SKU</th>
-            <th className="px-4 py-2 text-right font-medium">Qty</th>
-            <th className="px-4 py-2 text-right font-medium">Unit price</th>
-            <th className="px-4 py-2 text-right font-medium">Line total</th>
+            <td colSpan={5} className={cn('px-4 py-6 text-center', muted)}>
+              This order has no lines.
+            </td>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-          {order.lines.length === 0 ? (
-            <tr>
-              <td colSpan={5} className={cn('px-4 py-6 text-center', muted)}>
-                This order has no lines.
+        ) : (
+          order.lines.map((line, i) => (
+            // The API sends no line id yet, so position is the key here (the list never re-orders).
+            <tr key={i} className="group">
+              <td className="px-4 py-2">
+                <Link to={productItemsPath(line.productId, {})} title={`Every order line for ${line.product}`} className={link}>
+                  {line.product}
+                </Link>
               </td>
+              <td className={cn('px-4 py-2 font-mono text-xs', muted)}>
+                <span className="inline-flex items-center gap-1">
+                  {line.sku}
+                  <CopyButton value={line.sku} label="SKU" className="opacity-0 group-hover:opacity-100 focus:opacity-100" />
+                </span>
+              </td>
+              <td className="px-4 py-2 text-right tabular-nums">{formatCount(line.quantity)}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.quantity * line.unitPrice)}</td>
             </tr>
-          ) : (
-            order.lines.map((line, i) => (
-              // The API sends no line id yet, so position is the key here (the list never re-orders).
-              <tr key={i} className="group">
-                <td className="px-4 py-2">
-                  <Link to={productItemsPath(line.productId, {})} title={`Every order line for ${line.product}`} className={link}>
-                    {line.product}
-                  </Link>
-                </td>
-                <td className={cn('px-4 py-2 font-mono text-xs', muted)}>
-                  <span className="inline-flex items-center gap-1">
-                    {line.sku}
-                    <CopyButton value={line.sku} label="SKU" className="opacity-0 group-hover:opacity-100 focus:opacity-100" />
-                  </span>
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatCount(line.quantity)}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.quantity * line.unitPrice)}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-        <tfoot className="border-t border-gray-200 font-medium dark:border-gray-800">
-          <tr>
-            <td colSpan={2} className="px-4 py-3">
-              Total
-            </td>
-            <td className="px-4 py-3 text-right tabular-nums" title="Units">
-              {formatCount(units)}
-            </td>
-            <td />
-            <td className="px-4 py-3 text-right tabular-nums">{formatMoney(order.total)}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </section>
+          ))
+        )}
+      </tbody>
+      <tfoot className="border-t border-gray-200 font-medium dark:border-gray-800">
+        <tr>
+          <td colSpan={2} className="px-4 py-3">
+            Total
+          </td>
+          <td className="px-4 py-3 text-right tabular-nums" title="Units">
+            {formatCount(units)}
+          </td>
+          <td />
+          <td className="px-4 py-3 text-right tabular-nums">{formatMoney(order.total)}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 
@@ -336,36 +366,4 @@ function Row({ label, value, sub }: { label: string; value: ReactNode; sub?: str
       </dd>
     </div>
   );
-}
-
-// What the timeline calls each status change.
-const changeTitle: Record<OrderStatus, string> = {
-  New: 'Moved back to New',
-  Picking: 'Picking started',
-  Shipped: 'Shipped',
-  Delivered: 'Delivered',
-  Cancelled: 'Cancelled',
-};
-
-// The order's life so far: placed, then each recorded status change with its note. Changes made before
-// history was kept aren't recorded, so where the chain breaks (a change from a status the order was never
-// recorded reaching, or a status no recorded change led to) the timeline says so, without a time.
-function timelineEvents(order: OrderDetail): TimelineEvent[] {
-  const events: TimelineEvent[] = [{ id: 'placed', title: 'Order placed', at: order.placedAt }];
-  const unrecorded = (status: OrderStatus) =>
-    events.push({
-      id: `unrecorded-${events.length}`,
-      title: changeTitle[status],
-      detail: 'Not recorded: this happened before status history was kept.',
-      muted: true,
-    });
-
-  let status: OrderStatus = 'New';   // every order starts New
-  for (const change of order.history) {
-    if (change.from !== status) unrecorded(change.from);
-    events.push({ id: change.id, title: changeTitle[change.to], at: change.changedAt, detail: change.note ?? undefined });
-    status = change.to;
-  }
-  if (status !== order.status) unrecorded(order.status);
-  return events;
 }

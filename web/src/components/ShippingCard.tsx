@@ -19,8 +19,8 @@ const muted = 'text-gray-500 dark:text-gray-400';
 const action = 'text-sm text-blue-600 hover:underline dark:text-blue-400';
 
 // Where the order goes, and who's taking it there: the address and the carrier's tracking number, each
-// changed in place. The API's rules say when (canEditAddress: until it ships; canEditTracking: from
-// picking on), and the page offers a change only then.
+// changed in place. The API's rules say when (canEditAddress: until it ships, or after if none was given;
+// canEditTracking: from picking on), and the page offers a change only then.
 export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
   const [editing, setEditing] = useState<'address' | 'tracking' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);   // why the last save failed, when the form has gone
@@ -80,7 +80,13 @@ export function ShippingCard({ order, onChanged, onStale }: ShippingCardProps) {
               ))}
             </address>
           ) : (
-            <p className={cn('text-sm', muted)}>{order.canEditAddress ? 'No address yet.' : 'None was given.'}</p>
+            <p className={cn('text-sm', muted)}>
+              {order.status === 'New' || order.status === 'Picking'
+                ? 'No address yet.'
+                : order.status === 'Cancelled'
+                  ? 'None was given.'
+                  : 'None was recorded.'}
+            </p>
           )}
         </Part>
 
@@ -178,6 +184,8 @@ function useSave(onSaved: (order: OrderDetail) => void, onStale: (message: strin
 function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
   const [values, setValues] = useState<AddressInput>(() => addressInput(order.shippingAddress));
   const { busy, error, save } = useSave(onSaved, onStale);
+  // A shipped order's address can be added, for the record, but not changed after.
+  const shipped = order.status === 'Shipped' || order.status === 'Delivered';
   const field = (key: keyof AddressInput) => ({
     value: values[key],
     onChange: (e: { target: { value: string } }) => setValues(v => ({ ...v, [key]: e.target.value })),
@@ -192,6 +200,11 @@ function AddressForm({ order, onSaved, onStale, onCancel }: FormProps) {
       error={error}
       saveLabel="Save address"
     >
+      {shipped && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          This order has shipped, so the address can’t be changed once it’s saved.
+        </p>
+      )}
       <label className={labelClass}>
         Name <span className={cn('font-normal', muted)}>(if not the customer)</span>
         <input {...field('name')} maxLength={100} placeholder={order.customer} autoComplete="shipping name" />
