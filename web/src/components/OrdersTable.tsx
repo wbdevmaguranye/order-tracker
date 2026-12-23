@@ -14,11 +14,13 @@ interface OrdersTableProps {
   selectedId?: number | null;      // the highlighted row
   onSelect?: (id: number) => void; // a row was clicked once
   firstRowNumber?: number;         // the # of the first row: numbering carries on across pages
+  checkedIds?: ReadonlySet<number>;                               // orders ticked for a bulk change
+  onCheck?: (orders: OrderSummary[], checked: boolean) => void;   // with both: a column of tick boxes
   className?: string;
 }
 
 // The order list: one row per order. A double click, or a click on the number, opens the order.
-export function OrdersTable({ orders, selectedId, ...rest }: OrdersTableProps) {
+export function OrdersTable({ orders, selectedId, checkedIds, onCheck, ...rest }: OrdersTableProps) {
   const navigate = useNavigate();
   const back = useBackTo('Orders');
 
@@ -37,6 +39,16 @@ export function OrdersTable({ orders, selectedId, ...rest }: OrdersTableProps) {
       rows={orders}
       rowKey={o => o.id}
       selectedKey={selectedId}
+      check={
+        checkedIds && onCheck
+          ? {
+              keys: checkedIds,
+              onChange: onCheck,
+              label: o => `Select order ${o.id}`,
+              allLabel: 'Select all orders on this page',
+            }
+          : undefined
+      }
       onOpen={o => navigate(orderPath(o.id), { state: back })}
       emptyText="No orders match the filters."
       {...rest}

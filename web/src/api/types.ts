@@ -9,6 +9,7 @@ export interface OrderSummary {
   placedAt: string;   // DateTime arrives as an ISO string in JSON
   total: number;      // decimal arrives as a JSON number
   lineCount: number;
+  nextStatuses: OrderStatus[];   // what the status may change to now (the API's rules)
 }
 
 export interface OrderLine {
@@ -42,6 +43,23 @@ export interface ChangeStatusRequest {
   from: OrderStatus;
   to: OrderStatus;
   note?: string;
+}
+
+// The same change for many orders (up to MAX_BULK_ORDERS), each with the status the user saw it in.
+export interface BulkStatusChangeRequest {
+  orders: { id: number; from: OrderStatus }[];
+  to: OrderStatus;
+  note?: string;
+}
+
+export const MAX_BULK_ORDERS = 100;   // the API's BulkStatusChangeRequest.MaxOrders
+
+// Why an order was left as it was. Moved: someone changed it after it was chosen.
+export type SkipReason = 'Moved' | 'NotFound' | 'NotAllowed' | 'NoteTooLong';
+
+export interface BulkStatusChangeResult {
+  changed: number[];
+  skipped: { id: number; reason: SkipReason }[];
 }
 
 // Choices for the order number and customer pick lists.

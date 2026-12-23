@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { OrderSummary } from '../api/types';
 
 interface UiState {
   pageSize: number;                        // state
@@ -18,6 +19,13 @@ interface UiState {
   selectProduct: (id: number | null) => void;
   selectedCustomerId: number | null;
   selectCustomer: (id: number | null) => void;
+
+  // The orders ticked for a bulk status change, and the filters they were ticked under (useOrders'
+  // filterKey). They stay ticked across pages and a visit to an order; under other filters the list
+  // shows none ticked, so a change never reaches an order ticked under a filter no longer in view.
+  // Whole rows, not just ids, so the bulk bar knows the status of ticked orders on other pages.
+  checkedOrders: { filter: string; orders: OrderSummary[] };
+  setCheckedOrders: (filter: string, orders: OrderSummary[]) => void;
 }
 
 export const useUiStore = create<UiState>(set => ({
@@ -35,4 +43,7 @@ export const useUiStore = create<UiState>(set => ({
 
   selectedCustomerId: null,
   selectCustomer: id => set({ selectedCustomerId: id }),
+
+  checkedOrders: { filter: '', orders: [] },
+  setCheckedOrders: (filter, orders) => set({ checkedOrders: { filter, orders } }),
 }));

@@ -1,5 +1,7 @@
 import { http } from './http';
 import type {
+  BulkStatusChangeRequest,
+  BulkStatusChangeResult,
   ChangeStatusRequest,
   OrderDetail,
   OrderOption,
@@ -59,6 +61,12 @@ export async function getOrder(id: number) {
 // Answers with the order as it is after the change, history included.
 export async function changeOrderStatus(id: number, body: ChangeStatusRequest) {
   const { data } = await http.patch<OrderDetail>(`/orders/${id}/status`, body);
+  return data;
+}
+
+// Each order is changed on its own: ones that can't change are skipped, and the answer says which.
+export async function changeOrderStatuses(body: BulkStatusChangeRequest) {
+  const { data } = await http.patch<BulkStatusChangeResult>('/orders/status', body);
   return data;
 }
 
