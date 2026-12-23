@@ -15,7 +15,7 @@ const PAGE_SIZE = 20;
 
 // Every customer, with their orders. The customer filter picks which customers are listed; the date and
 // status filters pick which orders the figures count (and are carried over to a customer's order list),
-// so a customer with no matching orders is still listed, with zeros.
+// and with either on, only customers with a matching order are listed.
 export function CustomersPage() {
   // The filters and page live in the URL, with the other lists' names: ?customer=2&status=New&from=….
   const { searchParams, page, setFilters, setPage } = useListParams();

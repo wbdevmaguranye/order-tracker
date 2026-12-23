@@ -15,7 +15,7 @@ const PAGE_SIZE = 20;
 
 // Every product, with its sales. The product filter picks which products are listed; the date and
 // status filters pick which orders the sales figures count (and are carried over to a product's item
-// list), so a product with no matching sales is still listed, with zeros.
+// list), and with either on, only products sold in a matching order are listed.
 export function ProductsPage() {
   // The filters and page live in the URL, with the other lists' names: ?product=1&status=Delivered&from=….
   const { searchParams, page, setFilters, setPage } = useListParams();

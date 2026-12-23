@@ -2,7 +2,8 @@ import { http } from './http';
 import type { OrderStatus, PagedResult, ProductOption, ProductRow, ProductTotals } from './types';
 
 // The product list's filters: which products, and which orders their sales figures count (status, from,
-// to: as on the order list). The order filters narrow the figures, not the list.
+// to: as on the order list). With an order filter on, only products sold in a matching order are listed;
+// with none, every product is.
 export interface ProductFilter {
   productIds?: number[];
   statuses?: OrderStatus[];

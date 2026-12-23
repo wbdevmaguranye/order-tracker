@@ -2,7 +2,8 @@ import { http } from './http';
 import type { CustomerOption, CustomerRow, CustomerTotals, OrderStatus, PagedResult } from './types';
 
 // The customer list's filters: which customers, and which of their orders the figures count (status,
-// from, to: as on the order list). The order filters narrow the figures, not the list.
+// from, to: as on the order list). With an order filter on, only customers with a matching order are
+// listed; with none, every customer is.
 export interface CustomerFilter {
   customerIds?: number[];
   statuses?: OrderStatus[];
