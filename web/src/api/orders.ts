@@ -23,8 +23,8 @@ export interface OrderListParams extends OrderFilter {
   pageSize: number;
 }
 
-// The API's names for the filters in the query string.
-const filterQuery = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) => ({
+// The API's names for the filters in the query string. The item list uses the same names (api/items.ts).
+export const filterQuery = ({ statuses, orderIds, customerIds, from, to }: OrderFilter) => ({
   status: statuses,
   order: orderIds,
   customer: customerIds,

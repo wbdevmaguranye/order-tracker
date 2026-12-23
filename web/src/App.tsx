@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { AppLayout } from './components/AppLayout';
+import { ITEMS_PATH } from './lib/paths';
+import { ItemsPage } from './pages/ItemsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { OrdersPage } from './pages/OrdersPage';
@@ -12,6 +14,7 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route index element={<Navigate to="/orders" replace />} />
         <Route path="orders" element={<OrdersPage />} />
+        <Route path={ITEMS_PATH} element={<ItemsPage />} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="customers" element={<PlaceholderPage title="Customers" />} />
         <Route path="products" element={<PlaceholderPage title="Products" />} />
