@@ -1,6 +1,6 @@
 import type { ReactElement, SVGProps } from 'react';
 import type { OrderStatus } from '../api/types';
-import { BanIcon, CircleCheckIcon, PickListIcon, TruckIcon, UndoIcon } from '../components/icons';
+import { BanIcon, CircleCheckIcon, InboxIcon, PickListIcon, TruckIcon, UndoIcon } from '../components/icons';
 import { cn } from './cn';
 
 // What a status change is called on its button (one order; the list's bulk bar says "Cancel orders").
@@ -41,12 +41,24 @@ const plain =
 // A button for a change to `to`: the brand orange, red for cancelling.
 export const statusButton = (to: OrderStatus) => cn(button, to === 'Cancelled' ? danger : forward);
 
+// A button that saves, such as Save address: the brand orange.
+export const saveButton = cn(button, forward);
+
 // A button that changes nothing, such as Back.
 export const plainButton = cn(button, plain);
 
 // The icon for a change to each status.
 export const actionIcon: Record<OrderStatus, (props: SVGProps<SVGSVGElement>) => ReactElement> = {
   New: UndoIcon,
+  Picking: PickListIcon,
+  Shipped: TruckIcon,
+  Delivered: CircleCheckIcon,
+  Cancelled: BanIcon,
+};
+
+// The icon for each status itself, on the order page's status chip.
+export const statusIcon: Record<OrderStatus, (props: SVGProps<SVGSVGElement>) => ReactElement> = {
+  New: InboxIcon,
   Picking: PickListIcon,
   Shipped: TruckIcon,
   Delivered: CircleCheckIcon,

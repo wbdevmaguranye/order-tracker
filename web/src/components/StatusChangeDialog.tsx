@@ -6,6 +6,7 @@ interface StatusChangeDialogProps {
   to: OrderStatus;            // the change being confirmed: colours the confirm button
   title: string;
   children: ReactNode;        // what will happen, and to which orders
+  fields?: ReactNode;         // boxes to fill in before the note, such as the carrier when shipping
   noteLabel: string;
   noteHint: string;
   confirmLabel: string;
@@ -23,6 +24,7 @@ export function StatusChangeDialog({
   to,
   title,
   children,
+  fields,
   noteLabel,
   noteHint,
   confirmLabel,
@@ -60,6 +62,8 @@ export function StatusChangeDialog({
           {title}
         </h2>
         <div className="mt-1 space-y-2 text-sm text-gray-600 dark:text-gray-400">{children}</div>
+
+        {fields && <div className="mt-4 space-y-3">{fields}</div>}
 
         <label className="mt-4 block text-sm font-medium">
           {noteLabel}

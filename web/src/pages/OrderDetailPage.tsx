@@ -6,19 +6,18 @@ import { CommandBar } from '../components/CommandBar';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { OrderStatusActions } from '../components/OrderStatusActions';
-import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { OrderStatusBadge, OrderStatusChip } from '../components/OrderStatusBadge';
 import { OrderTimeline, type TimelineEvent } from '../components/OrderTimeline';
 import { PageTitle, type Crumb } from '../components/PageTitle';
+import { ShippingCard } from '../components/ShippingCard';
 import { readBackTo } from '../hooks/useBackTo';
 import { useCustomer } from '../hooks/useCustomers';
 import { useCustomerOrders, useOrder } from '../hooks/useOrders';
+import { card, cardHeading } from '../lib/cards';
 import { cn } from '../lib/cn';
 import { formatAgo, formatCount, formatCountOf, formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { customerOrdersPath, orderPath, parseOrderId, productItemsPath } from '../lib/paths';
 
-// The white (dark: near-black) box each section sits in, and a section's heading across its top.
-const card = 'rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900';
-const cardHeading = 'flex items-center justify-between gap-4 border-b border-gray-200 px-4 py-3 dark:border-gray-800';
 const tableHead =
   'bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400';
 const link = 'text-blue-600 hover:underline dark:text-blue-400';
@@ -27,8 +26,8 @@ const muted = 'text-gray-500 dark:text-gray-400';
 // How many of the customer's other orders the page lists.
 const OTHER_ORDERS = 5;
 
-// One order: its lines, the customer and their other orders, a summary and the status timeline. Its
-// status changes are on the command bar, where the order list has them.
+// One order: its lines, the customer and their other orders, a summary, where it's going (shipping) and
+// the status timeline. Its status changes are on the command bar, where the order list has them.
 export function OrderDetailPage() {
   const { id: idParam } = useParams();
   const id = parseOrderId(idParam);
@@ -77,7 +76,7 @@ export function OrderDetailPage() {
         )}
       </CommandBar>
 
-      <PageTitle crumbs={crumbs}>{order && <OrderStatusBadge status={order.status} />}</PageTitle>
+      <PageTitle crumbs={crumbs} aside={order && <OrderStatusChip status={order.status} />} />
 
       {notFound ? (
         <p className={muted}>There’s no order {idParam}. Check the number in the address, or go back to the list.</p>
@@ -99,6 +98,7 @@ export function OrderDetailPage() {
 
           <div className="flex min-w-0 flex-col gap-4">
             <SummaryCard order={order} />
+            <ShippingCard order={order} onChanged={setData} onStale={reload} />
             <CustomerCard
               order={order}
               // Only once it's this order's customer: moving to another customer's order, the last one's

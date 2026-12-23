@@ -11,11 +11,11 @@ export interface Crumb {
 
 interface PageTitleProps {
   crumbs: Crumb[];        // e.g. Orders › List › Order 9286: the last is the page's title
-  children?: ReactNode;   // beside the title, such as an order's status
+  aside?: ReactNode;      // at the right end of the row, such as an order's status
 }
 
 // Where the page sits, as a breadcrumb under the command bar: the steps above it, then its title.
-export function PageTitle({ crumbs, children }: PageTitleProps) {
+export function PageTitle({ crumbs, aside }: PageTitleProps) {
   const above = crumbs.slice(0, -1);
   const title = crumbs.at(-1)?.label;
   return (
@@ -42,7 +42,7 @@ export function PageTitle({ crumbs, children }: PageTitleProps) {
         </nav>
       )}
       <h1 className="font-semibold">{title}</h1>
-      {children && <div className="ml-2 flex items-center gap-2 text-base">{children}</div>}
+      {aside && <div className="ml-auto flex items-center gap-2 pl-4 text-base">{aside}</div>}
     </div>
   );
 }

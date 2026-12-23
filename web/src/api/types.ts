@@ -28,6 +28,25 @@ export interface OrderStatusChange {
   note: string | null;
 }
 
+// Where an order goes. Name: who it's for, when that isn't the customer.
+export interface Address {
+  name: string | null;
+  line1: string;
+  line2: string | null;
+  city: string;
+  postcode: string;
+  country: string;
+}
+
+// An address as typed into its form: any part can be blank here; the API says what's missing.
+export type AddressInput = { [K in keyof Address]: string };
+
+// Who delivers an order, and their tracking number. Both blank: none.
+export interface TrackingInput {
+  carrier: string;
+  trackingNumber: string;
+}
+
 export interface OrderDetail {
   id: number;
   customerId: number;
@@ -39,6 +58,11 @@ export interface OrderDetail {
   total: number;
   history: OrderStatusChange[];   // recorded changes, oldest first; ones made before history was kept are missing
   nextStatuses: OrderStatus[];    // what the status may change to now (the API's rules)
+  shippingAddress: Address | null;   // null until it's given
+  carrier: string | null;
+  trackingNumber: string | null;
+  canEditAddress: boolean;        // until it ships (the API's rules)
+  canEditTracking: boolean;       // from picking on, and not once cancelled
 }
 
 // from: the status the user saw. If the order has moved on since, the API refuses the change (409).
@@ -46,6 +70,8 @@ export interface ChangeStatusRequest {
   from: OrderStatus;
   to: OrderStatus;
   note?: string;
+  carrier?: string;          // only when marking it as shipped
+  trackingNumber?: string;
 }
 
 // The same change for many orders (up to MAX_BULK_ORDERS), each with the status the user saw it in.
@@ -169,4 +195,5 @@ export interface PagedResult<T> {
 export interface PlaceOrderRequest {
   customerId: number;
   lines: { productId: number; quantity: number }[];
+  shippingAddress?: AddressInput;
 }

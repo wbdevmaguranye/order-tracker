@@ -1,5 +1,6 @@
 import { http } from './http';
 import type {
+  AddressInput,
   BulkStatusChangeRequest,
   BulkStatusChangeResult,
   ChangeStatusRequest,
@@ -11,6 +12,7 @@ import type {
   PagedResult,
   PlaceOrderRequest,
   SelectedOrder,
+  TrackingInput,
 } from './types';
 
 // Each list matches any of its values; an empty or missing list doesn't filter.
@@ -73,6 +75,18 @@ export async function getMatchingOrders(filter: OrderFilter) {
 
 // Each order is changed on its own: ones that can't change are skipped, and the answer says which.
 // Up to MAX_BULK_ORDERS a request.
+// Where the order goes: until it ships. Answers with the order as it is now.
+export async function setShippingAddress(id: number, address: AddressInput) {
+  const { data } = await http.put<OrderDetail>(`/orders/${id}/shipping-address`, address);
+  return data;
+}
+
+// Who delivers it and their tracking number: from picking on. Answers with the order as it is now.
+export async function setTracking(id: number, body: TrackingInput) {
+  const { data } = await http.put<OrderDetail>(`/orders/${id}/tracking`, body);
+  return data;
+}
+
 export async function changeOrderStatuses(body: BulkStatusChangeRequest) {
   const { data } = await http.patch<BulkStatusChangeResult>('/orders/status', body);
   return data;
