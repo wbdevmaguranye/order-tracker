@@ -27,6 +27,14 @@ export interface OrderDetail {
   total: number;
 }
 
+// Totals over every order that matches the filters, not just one page.
+export interface OrderTotals {
+  orders: number;
+  customers: number;
+  lineItems: number;
+  value: number;
+}
+
 export interface PagedResult<T> {
   items: T[];
   page: number;

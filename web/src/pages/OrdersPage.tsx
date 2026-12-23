@@ -2,10 +2,12 @@ import { useSearchParams } from 'react-router';
 import { ORDER_STATUSES, type OrderStatus } from '../api/types';
 import { DateRangeFilter } from '../components/DateRangeFilter';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { XIcon } from '../components/icons';
 import { OrdersTable } from '../components/OrdersTable';
+import { OrderTotalsBar } from '../components/OrderTotalsBar';
 import { Pagination } from '../components/Pagination';
 import { SearchBox } from '../components/SearchBox';
-import { useOrders } from '../hooks/useOrders';
+import { useOrders, useOrderTotals } from '../hooks/useOrders';
 import { useUiStore } from '../stores/uiStore';
 
 const PAGE_SIZE = 20;
@@ -28,6 +30,7 @@ export function OrdersPage() {
   const filtered = Boolean(status || search || from || to);
 
   const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, status, search, from, to });
+  const totals = useOrderTotals({ status, search, from, to });
 
   const selectedOrderId = useUiStore(s => s.selectedOrderId);
   const selectOrder = useUiStore(s => s.selectOrder);
@@ -57,7 +60,8 @@ export function OrdersPage() {
     });
 
   return (
-    // Fills the content area: the header and pagination keep their size, the table takes the rest and scrolls.
+    // Fills the content area: the header and pagination keep their size; the table is as tall as its
+    // rows, and scrolls when they don't fit.
     // Its text can't be selected, so a drag or double click doesn't highlight it; the table opts the
     // customer names back in.
     <div className="flex min-h-0 flex-1 flex-col gap-4 select-none">
@@ -97,12 +101,14 @@ export function OrdersPage() {
             </select>
           </label>
 
+          {/* Red, so it stands apart from the filters themselves. */}
           {filtered && (
             <button
               type="button"
               onClick={clearFilters}
-              className="rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+              className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25"
             >
+              <XIcon className="size-3.5" />
               Clear filters
             </button>
           )}
@@ -122,7 +128,10 @@ export function OrdersPage() {
           onSelect={selectOrder}
           // Numbered from the page the rows belong to: with 20 rows a page, page 2 starts at 21.
           firstRowNumber={data ? (data.page - 1) * data.pageSize + 1 : 1}
-          className="min-h-0 flex-1"
+          // Totals of every matching order, right under the rows they add up and above the pagination.
+          footer={<OrderTotalsBar totals={totals.data} filtered={filtered} busy={totals.loading} />}
+          // No flex-1: the table is as tall as its rows, and only fills the room when it has more.
+          className="min-h-0"
         />
       )}
 
