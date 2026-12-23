@@ -17,6 +17,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // Rules that conventions can't guess: lengths, precision, indexes
         b.Entity<Customer>().Property(c => c.Name).HasMaxLength(Customer.NameMaxLength);
         b.Entity<Customer>().Property(c => c.Email).HasMaxLength(Customer.EmailMaxLength);
+        // No two customers share a name: the pick lists show only names. CustomerService checks first, for
+        // a clear message; this catches two added at the same moment. Like SKUs, it ignores case (the
+        // column's collation).
+        b.Entity<Customer>().HasIndex(c => c.Name).IsUnique();
 
         b.Entity<Product>().Property(p => p.Sku).HasMaxLength(Product.SkuMaxLength);
         b.Entity<Product>().Property(p => p.Name).HasMaxLength(Product.NameMaxLength);

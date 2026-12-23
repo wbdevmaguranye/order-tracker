@@ -1,6 +1,7 @@
 using Api.Data;
 using Api.Dtos;
 using Api.Entities;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services;
@@ -110,8 +111,7 @@ public class CustomerService(AppDbContext db)
         if (await NameTakenAsync(customer.Name, exceptId: null) is { } taken) return SaveResult<CustomerDto>.Taken(taken);
 
         db.Customers.Add(customer);
-        await db.SaveChangesAsync();
-        return SaveResult<CustomerDto>.Saved(CustomerDto.From(customer));
+        return await SaveAsync(customer, exceptId: null);
     }
 
     // New details for a customer. Their orders show the new name: an order refers to its customer rather
@@ -124,7 +124,21 @@ public class CustomerService(AppDbContext db)
         request.ApplyTo(customer);
         if (await NameTakenAsync(customer.Name, exceptId: id) is { } taken) return SaveResult<CustomerDto>.Taken(taken);
 
-        await db.SaveChangesAsync();
+        return await SaveAsync(customer, exceptId: id);
+    }
+
+    // Saves, or says the name is taken if another customer got it in the moment since it was checked (the
+    // unique index on Name turns the second one down).
+    private async Task<SaveResult<CustomerDto>> SaveAsync(Customer customer, int? exceptId)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return SaveResult<CustomerDto>.Taken(await NameTakenAsync(customer.Name, exceptId) ?? NameTaken(customer.Name));
+        }
         return SaveResult<CustomerDto>.Saved(CustomerDto.From(customer));
     }
 
@@ -132,8 +146,11 @@ public class CustomerService(AppDbContext db)
     // ignores case: "ACME LTD" is taken by "Acme Ltd".
     private async Task<string?> NameTakenAsync(string name, int? exceptId) =>
         await db.Customers.Where(c => c.Name == name && c.Id != exceptId).Select(c => c.Name).FirstOrDefaultAsync() is { } other
-            ? $"There's already a customer called {other}. If this is another one, add something to tell them apart, such as their town."
+            ? NameTaken(other)
             : null;
+
+    private static string NameTaken(string other) =>
+        $"There's already a customer called {other}. If this is another one, add something to tell them apart, such as their town.";
 
     // The customers the filter lists: with an order filter on, only those with a matching order (a list
     // of mostly zeros would hide the few who have one).
