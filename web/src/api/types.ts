@@ -17,6 +17,14 @@ export interface OrderLine {
   unitPrice: number;
 }
 
+export interface OrderStatusChange {
+  id: number;
+  from: OrderStatus;
+  to: OrderStatus;
+  changedAt: string;
+  note: string | null;
+}
+
 export interface OrderDetail {
   id: number;
   customer: string;
@@ -25,6 +33,15 @@ export interface OrderDetail {
   note: string | null;
   lines: OrderLine[];
   total: number;
+  history: OrderStatusChange[];   // recorded changes, oldest first; ones made before history was kept are missing
+  nextStatuses: OrderStatus[];    // what the status may change to now (the API's rules)
+}
+
+// from: the status the user saw. If the order has moved on since, the API refuses the change (409).
+export interface ChangeStatusRequest {
+  from: OrderStatus;
+  to: OrderStatus;
+  note?: string;
 }
 
 // Choices for the order number and customer pick lists.

@@ -1,5 +1,6 @@
 import { http } from './http';
 import type {
+  ChangeStatusRequest,
   OrderDetail,
   OrderOption,
   OrderStatus,
@@ -55,8 +56,10 @@ export async function getOrder(id: number) {
   return data;
 }
 
-export async function updateOrderStatus(id: number, status: OrderStatus) {
-  await http.patch(`/orders/${id}/status`, { status });
+// Answers with the order as it is after the change, history included.
+export async function changeOrderStatus(id: number, body: ChangeStatusRequest) {
+  const { data } = await http.patch<OrderDetail>(`/orders/${id}/status`, body);
+  return data;
 }
 
 export async function placeOrder(body: PlaceOrderRequest) {

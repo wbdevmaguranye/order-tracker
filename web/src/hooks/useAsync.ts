@@ -5,6 +5,7 @@ interface AsyncState<T> {
   error: Error | null;
   loading: boolean;
   reload: () => void;
+  setData: (data: T) => void;   // replace the data without a request, e.g. with what a save answered
 }
 
 // Runs `load` whenever `deps` change, and tracks loading, error and data.
@@ -30,5 +31,5 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);
 
-  return { data, error, loading, reload: () => setVersion(v => v + 1) };
+  return { data, error, loading, reload: () => setVersion(v => v + 1), setData };
 }

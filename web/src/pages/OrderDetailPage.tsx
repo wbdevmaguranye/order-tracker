@@ -1,6 +1,8 @@
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../api/http';
+import type { OrderDetail, OrderStatus } from '../api/types';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { OrderStatusActions } from '../components/OrderStatusActions';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderTimeline, type TimelineEvent } from '../components/OrderTimeline';
 import { readBackTo } from '../hooks/useBackTo';
@@ -15,7 +17,7 @@ const card = 'rounded-lg border border-gray-200 bg-white dark:border-gray-800 da
 export function OrderDetailPage() {
   const { id: idParam } = useParams();
   const id = parseOrderId(idParam);
-  const { data: order, error, loading, reload } = useOrder(id);
+  const { data: order, error, reload, setData } = useOrder(id);
 
   const notFound = id === null || (error instanceof ApiError && error.status === 404);
 
@@ -30,11 +32,9 @@ export function OrderDetailPage() {
 
   if (error) return <ErrorPanel message={error.message} onRetry={reload} />;
 
-  // Also covers moving from one order to another: don't show the previous order's data.
-  if (loading || !order || order.id !== id) return <p className="text-gray-500 dark:text-gray-400">Loading order…</p>;
-
-  // Until the API records status history (Phase B), the only event we know is when it was placed.
-  const events: TimelineEvent[] = [{ id: 'placed', title: 'Order placed', at: order.placedAt }];
+  // Also covers moving from one order to another: don't show the previous order's data. Fetching the
+  // same order again (after someone else changed its status) keeps it on screen until the new copy comes.
+  if (!order || order.id !== id) return <p className="text-gray-500 dark:text-gray-400">Loading order…</p>;
 
   return (
     <div className="space-y-6">
@@ -43,6 +43,7 @@ export function OrderDetailPage() {
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Order {order.id}</h1>
         <OrderStatusBadge status={order.status} />
+        <OrderStatusActions order={order} onChanged={setData} onStale={reload} />
       </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -99,15 +100,44 @@ export function OrderDetailPage() {
 
           <section className={cn(card, 'p-4')}>
             <h2 className="mb-4 font-medium">Timeline</h2>
-            <OrderTimeline events={events} />
-            <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-              Status changes will appear here once the API records them.
-            </p>
+            <OrderTimeline events={timelineEvents(order)} />
           </section>
         </div>
       </div>
     </div>
   );
+}
+
+// What the timeline calls each status change.
+const changeTitle: Record<OrderStatus, string> = {
+  New: 'Moved back to New',
+  Picking: 'Picking started',
+  Shipped: 'Shipped',
+  Delivered: 'Delivered',
+  Cancelled: 'Cancelled',
+};
+
+// The order's life so far: placed, then each recorded status change with its note. Changes made before
+// history was kept aren't recorded, so where the chain breaks (a change from a status the order was never
+// recorded reaching, or a status no recorded change led to) the timeline says so, without a time.
+function timelineEvents(order: OrderDetail): TimelineEvent[] {
+  const events: TimelineEvent[] = [{ id: 'placed', title: 'Order placed', at: order.placedAt }];
+  const unrecorded = (status: OrderStatus) =>
+    events.push({
+      id: `unrecorded-${events.length}`,
+      title: changeTitle[status],
+      detail: 'Not recorded: this happened before status history was kept.',
+      muted: true,
+    });
+
+  let status: OrderStatus = 'New';   // every order starts New
+  for (const change of order.history) {
+    if (change.from !== status) unrecorded(change.from);
+    events.push({ id: change.id, title: changeTitle[change.to], at: change.changedAt, detail: change.note ?? undefined });
+    status = change.to;
+  }
+  if (status !== order.status) unrecorded(order.status);
+  return events;
 }
 
 // Back to the list the order was opened from, with its filters and page (see useBackTo); opened any
