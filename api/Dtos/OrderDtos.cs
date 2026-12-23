@@ -9,6 +9,13 @@ public record OrderSummaryDto(int Id, string Customer, OrderStatus Status, DateT
     public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
 }
 
+// An order as "select all matching" needs it: enough to send a bulk change (its id, and the status it's
+// in now), and to tell which changes it's open to.
+public record OrderStatusRowDto(int Id, OrderStatus Status)
+{
+    public IReadOnlyList<OrderStatus> NextStatuses => OrderStatusRules.NextFrom(Status);
+}
+
 public record OrderLineDto(string Product, int Quantity, decimal UnitPrice);
 
 public record OrderStatusChangeDto(int Id, OrderStatus From, OrderStatus To, DateTime ChangedAt, string? Note);

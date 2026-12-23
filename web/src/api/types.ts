@@ -52,7 +52,13 @@ export interface BulkStatusChangeRequest {
   note?: string;
 }
 
-export const MAX_BULK_ORDERS = 100;   // the API's BulkStatusChangeRequest.MaxOrders
+export const MAX_BULK_ORDERS = 100;   // the API's BulkStatusChangeRequest.MaxOrders: one request's worth
+
+// An order selected for a bulk change: what the change needs. A list row (OrderSummary) is one; "select
+// all matching" fetches just these, up to MAX_MATCHING (the API's OrderService.MaxMatching).
+export type SelectedOrder = Pick<OrderSummary, 'id' | 'status' | 'nextStatuses'>;
+
+export const MAX_MATCHING = 1000;
 
 // Why an order was left as it was. Moved: someone changed it after it was chosen.
 export type SkipReason = 'Moved' | 'NotFound' | 'NotAllowed' | 'NoteTooLong';

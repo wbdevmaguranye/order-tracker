@@ -10,6 +10,7 @@ import type {
   OrderTotals,
   PagedResult,
   PlaceOrderRequest,
+  SelectedOrder,
 } from './types';
 
 // Each list matches any of its values; an empty or missing list doesn't filter.
@@ -64,7 +65,14 @@ export async function changeOrderStatus(id: number, body: ChangeStatusRequest) {
   return data;
 }
 
+// Every order matching the filters, for "select all matching orders". Refused (400) past MAX_MATCHING.
+export async function getMatchingOrders(filter: OrderFilter) {
+  const { data } = await http.get<SelectedOrder[]>('/orders/matching', { params: filterQuery(filter) });
+  return data;
+}
+
 // Each order is changed on its own: ones that can't change are skipped, and the answer says which.
+// Up to MAX_BULK_ORDERS a request.
 export async function changeOrderStatuses(body: BulkStatusChangeRequest) {
   const { data } = await http.patch<BulkStatusChangeResult>('/orders/status', body);
   return data;

@@ -55,6 +55,13 @@ app.MapGet("/orders/totals", (OrderService service, [AsParameters] OrderFilter f
 app.MapGet("/orders/lookup", (OrderService service, string? search, int limit = 20) =>
     service.LookupAsync(search, limit));
 
+// Every order matching the filters, as ids and statuses: the list's "select all matching orders", up to
+// OrderService.MaxMatching.
+app.MapGet("/orders/matching", async (OrderService service, [AsParameters] OrderFilter filter) =>
+    await service.GetMatchingAsync(filter) is { } orders
+        ? Results.Ok(orders)
+        : Results.BadRequest($"More than {OrderService.MaxMatching:N0} orders match: narrow the filters to select them all."));
+
 // The customer list, each customer with their orders. Filters: customer, and status, from, to for which
 // orders the figures count: see CustomerFilter.
 app.MapGet("/customers", (CustomerService service, [AsParameters] CustomerFilter filter, int page = 1, int pageSize = 20) =>

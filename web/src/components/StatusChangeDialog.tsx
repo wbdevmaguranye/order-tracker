@@ -11,6 +11,7 @@ interface StatusChangeDialogProps {
   confirmLabel: string;
   backLabel: string;
   busy: boolean;              // the change is being saved
+  busyLabel?: string;         // the confirm button's text meanwhile: "Saving…" unless given, e.g. with progress
   error: string | null;
   onConfirm: (note: string) => void;
   onBack: () => void;
@@ -27,6 +28,7 @@ export function StatusChangeDialog({
   confirmLabel,
   backLabel,
   busy,
+  busyLabel = 'Saving…',
   error,
   onConfirm,
   onBack,
@@ -82,7 +84,7 @@ export function StatusChangeDialog({
             {backLabel}
           </button>
           <button type="submit" disabled={busy} className={statusButton(to)}>
-            {busy ? 'Saving…' : confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </form>

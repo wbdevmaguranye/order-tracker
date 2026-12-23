@@ -63,6 +63,22 @@ public class OrderService(AppDbContext db)
         return query.Take(limit).Select(o => new OrderOptionDto(o.Id, o.Customer.Name)).ToListAsync();
     }
 
+    // The most orders "select all matching" takes: a bulk change of 1,000 takes a few seconds.
+    public const int MaxMatching = 1_000;
+
+    // Every order that matches the list's filters, as its id and status: for selecting them all for a
+    // bulk change. Null when more than MaxMatching match. (One query: it reads one past the limit.)
+    public async Task<List<OrderStatusRowDto>?> GetMatchingAsync(OrderFilter filter)
+    {
+        var orders = await Filter(db.Orders.AsNoTracking(), filter)
+            .OrderByDescending(o => o.PlacedAt)
+            .ThenByDescending(o => o.Id)            // the list's order
+            .Take(MaxMatching + 1)
+            .Select(o => new OrderStatusRowDto(o.Id, o.Status))
+            .ToListAsync();
+        return orders.Count > MaxMatching ? null : orders;
+    }
+
     // The order list's filters, shared by the list, its totals and the item list (OrderItemService), so
     // they always agree. Each list filter matches any of its values: status New or Cancelled, order 11003 or 9887.
     internal static IQueryable<Order> Filter(IQueryable<Order> query, OrderFilter filter)
