@@ -246,7 +246,11 @@ export function STSearchSelect({
           {chips.map(o => (
             <span
               key={o.value}
-              className="inline-flex max-w-32 shrink-0 items-center gap-0.5 rounded bg-gray-100 py-0.5 pr-0.5 pl-1.5 text-xs font-medium text-gray-800 dark:bg-gray-800 dark:text-gray-200"
+              className={cn(
+                'inline-flex items-center gap-0.5 rounded bg-gray-100 py-0.5 pr-0.5 pl-1.5 text-xs font-medium text-gray-800 dark:bg-gray-800 dark:text-gray-200',
+                // One choice: it can have the box (an address is long); several share it.
+                single ? 'min-w-0 shrink' : 'max-w-32 shrink-0',
+              )}
             >
               <span className="truncate">{o.label}</span>
               <button
