@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { exportOrders, getMatchingOrders } from '../api/orders';
 import type { SelectedOrder } from '../api/types';
 import { BulkOutcomeNotice, BulkStatusCommands, type BulkOutcome } from '../components/BulkStatusCommands';
-import { commandButton, commandIcon, CommandDivider } from '../components/CommandBar';
+import { commandButton, commandIcon } from '../components/CommandBar';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { PlusIcon } from '../components/icons';
 import { ClearFiltersButton, OrderFilterFields } from '../components/ListFilters';
@@ -26,7 +26,7 @@ export function OrdersPage() {
   const { searchParams, page, setFilters, setPage } = useListParams();
   const filter = readOrderFilter(searchParams);
   const filtered = hasOrderFilter(filter);
-  const back = useBackTo('List');
+  const back = useBackTo('Orders');
 
   const { data, error, loading, reload } = useOrders({ page, pageSize: PAGE_SIZE, ...filter });
   const totals = useOrderTotals(filter);
@@ -58,9 +58,8 @@ export function OrdersPage() {
     setCheckedOrders(listFilter, on ? [...others, ...orders] : others);
   }
 
-  // "Select all matching orders": every order the filters match, on every page, as they are now. They're
-  // stored under the filters they were fetched for, even if those have changed meanwhile.
-  const pageAllTicked = !!data?.items.length && data.items.every(o => checkedIds.has(o.id));
+  // "Select all": every order the filters match, on every page, as they are now. They're stored under the
+  // filters they were fetched for, even if those have changed meanwhile.
   async function selectAllMatching() {
     setCheckedOrders(listFilter, await getMatchingOrders(filter));
   }
@@ -71,30 +70,34 @@ export function OrdersPage() {
 
   return (
     <ListPage
+      title="Orders"
       crumbs={[{ label: 'Orders' }, { label: 'List' }]}
+      rows={data?.totalCount}
+      noun={['order', 'orders']}
       onRefresh={() => {
         reload();
         totals.reload();
       }}
       refreshing={loading || totals.loading}
-      csv={{ name: 'orders', rows: data?.totalCount, noun: ['order', 'orders'], load: () => exportOrders(filter) }}
+      csv={{ name: 'orders', load: () => exportOrders(filter) }}
       commands={
-        <>
-          {/* With the list's address, so the new order's breadcrumb (and Back, once it's placed) return here. */}
-          <Link
-            to={NEW_ORDER_PATH}
-            state={back}
-            className={cn(commandButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white')}
-          >
-            <PlusIcon className={cn(commandIcon, 'text-blue-600 dark:text-blue-400')} />
-            New order
-          </Link>
-          <CommandDivider />
+        // With the list's address, so the new order's breadcrumb (and Back, once it's placed) return here.
+        <Link
+          to={NEW_ORDER_PATH}
+          state={back}
+          className={cn(commandButton, 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white')}
+        >
+          <PlusIcon className={cn(commandIcon, 'text-blue-600 dark:text-blue-400')} />
+          New order
+        </Link>
+      }
+      // Orders ticked: the selection bar, after the commands and tools, until it's cleared.
+      selection={
+        checkedOrders.length > 0 && (
           <BulkStatusCommands
             orders={checkedOrders}
             elsewhere={checkedOrders.filter(o => !pageRows.has(o.id)).length}
             matching={data?.totalCount}
-            pageAllTicked={pageAllTicked}
             onSelectAll={selectAllMatching}
             onClear={() => setCheckedOrders(listFilter, [])}
             onChanged={result => {
@@ -104,7 +107,7 @@ export function OrdersPage() {
               totals.reload();
             }}
           />
-        </>
+        )
       }
       notice={outcome && <BulkOutcomeNotice {...outcome} onDismiss={() => setOutcome(null)} />}
       filters={

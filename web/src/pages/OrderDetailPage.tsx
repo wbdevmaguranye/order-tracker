@@ -12,10 +12,10 @@ import { OrderLog } from '../components/OrderLog';
 import { OrderStatusActions } from '../components/OrderStatusActions';
 import { OrderStatusBadge, OrderStatusChip } from '../components/OrderStatusBadge';
 import { OrderTimeline } from '../components/OrderTimeline';
-import { PageTitle, type Crumb } from '../components/PageTitle';
+import { Breadcrumb, type Crumb } from '../components/Breadcrumb';
 import { ShippingInfo } from '../components/ShippingInfo';
 import { TabbedCard, TabToolbar } from '../components/Tabs';
-import { readBackTo } from '../hooks/useBackTo';
+import { crumbsAbove, readBackTo } from '../hooks/useBackTo';
 import { useCustomer } from '../hooks/useCustomers';
 import { useCustomerOrders, useOrder } from '../hooks/useOrders';
 import { tableHead } from '../lib/cards';
@@ -75,16 +75,27 @@ export function OrderDetailPage() {
   const notFound = id === null || (error instanceof ApiError && error.status === 404);
 
   const crumbs: Crumb[] = [
-    { label: 'Orders' },
-    // The list the order was opened from, with its filters and page (see useBackTo); opened any other
-    // way (a typed or shared link), the order list.
-    { label: back?.label ?? 'List', to: back?.path ?? '/orders' },
+    // The list it was opened from, with its filters and page; opened any other way, the order list.
+    ...crumbsAbove(back),
     { label: id === null ? 'Order' : `Order ${id}` },
   ];
 
   return (
     <div className="flex flex-col gap-3">
+      <h1 className="sr-only">{crumbs.at(-1)?.label}</h1>
+      {/* As on the lists: where it is on top (with the order's status on the right), the commands under it. */}
       <CommandBar
+        inline
+        heading={
+          <>
+            <Breadcrumb crumbs={crumbs} />
+            {order && (
+              <div className="ml-auto flex items-center pl-4">
+                <OrderStatusChip status={order.status} />
+              </div>
+            )}
+          </>
+        }
         onRefresh={() => {
           reload();
           customer.reload();
@@ -104,8 +115,6 @@ export function OrderDetailPage() {
           />
         )}
       </CommandBar>
-
-      <PageTitle crumbs={crumbs} aside={order && <OrderStatusChip status={order.status} />} />
 
       {notFound ? (
         <p className={muted}>There’s no order {idParam}. Check the number in the address, or go back to the list.</p>

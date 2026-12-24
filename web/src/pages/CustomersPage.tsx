@@ -53,10 +53,13 @@ export function CustomersPage() {
   return (
     <>
       <ListPage
+        title="Customers"
         crumbs={[{ label: 'Customers' }, { label: 'List' }]}
+        rows={data?.totalCount}
+        noun={['customer', 'customers']}
         onRefresh={reloadAll}
         refreshing={loading || totals.loading}
-        csv={{ name: 'customers', rows: data?.totalCount, noun: ['customer', 'customers'], load: () => exportCustomers(filter) }}
+        csv={{ name: 'customers', load: () => exportCustomers(filter) }}
         commands={
           <>
             <button type="button" onClick={() => setEditing('new')} className={commandButton}>

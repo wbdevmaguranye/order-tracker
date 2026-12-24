@@ -80,7 +80,7 @@ export function AddressFinder({ initialPostcode, onPick }: AddressFinderProps) {
           className={cn(inputClass, 'mt-0 w-36 uppercase placeholder:normal-case')}
           data-autofocus
         />
-        <button type="button" onClick={() => void find()} disabled={busy} className={plainButton}>
+        <button type="button" onClick={() => void find()} disabled={busy} className={cn(plainButton, 'py-2')}>
           {busy ? 'Finding…' : 'Find address'}
         </button>
       </div>
@@ -113,6 +113,7 @@ export function AddressFinder({ initialPostcode, onPick }: AddressFinderProps) {
               maxChips={1}
               single
               openOnFocus
+              tall
             />
           </div>
           <p role="status" className={cn('mt-1.5 text-xs', muted)}>

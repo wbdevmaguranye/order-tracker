@@ -3,22 +3,27 @@ import { useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import { MAX_EXPORT_ROWS, saveFile } from '../lib/download';
 import { formatCount, formatCountOf } from '../lib/format';
-import { CommandBar, commandButton, commandIcon, toolLabel } from './CommandBar';
+import { CommandBar, commandIcon, toolButton } from './CommandBar';
 import { DownloadIcon, XIcon } from './icons';
-import { PageTitle, type Crumb } from './PageTitle';
+import { Breadcrumb, type Crumb } from './Breadcrumb';
+
+// What a row of a list is: ['order', 'orders'].
+type Noun = [one: string, many: string];
 
 // A list's CSV file: what Export CSV downloads.
 export interface ListExport {
   name: string;                          // the file's name before the date: orders → orders-2026-12-23.csv
-  rows: number | undefined;              // how many rows the filters match (undefined: not loaded yet)
-  noun: [one: string, many: string];     // what a row is, for the command's tooltip: ['order', 'orders']
   load: () => Promise<Blob>;             // the file, from the API: every row the filters match
 }
 
 interface ListPageProps {
-  crumbs: Crumb[];           // e.g. Orders › Items: the last is the page's title
+  title: string;             // the page's name, as its heading for screen readers: Orders, Order items
+  crumbs: Crumb[];           // where it is, at the top: Orders › List
+  rows: number | undefined;  // how many rows the filters match, on every page (undefined: not loaded yet)
+  noun: Noun;
   commands?: ReactNode;      // the page's commands, on the command bar
-  csv?: ListExport;          // an Export CSV tool, on the right of the bar with Copy link
+  selection?: ReactNode;     // rows are ticked: the selection bar, after the commands and tools
+  csv?: ListExport;          // an Export CSV tool, before Copy link
   notice?: ReactNode;        // a message under the command bar, such as what a command did
   onRefresh: () => void;     // load the list and its totals again
   refreshing: boolean;
@@ -28,15 +33,21 @@ interface ListPageProps {
 }
 
 // The layout of a list page (orders, items, customers, products). It fills the content area: from the top,
-// the command bar (across the whole width), any notice, the breadcrumb, the filters, the table, then the
-// totals and pagination (which say how many rows match). The table is as tall as its rows, and scrolls
-// when they don't fit. The footer is always at the bottom of the screen (mt-auto takes up any spare height
-// above it), so the totals and pagination stay in one place however few rows a filter leaves.
+// a white strip with the breadcrumb (level with the app's name in the sidebar) and, under a line, the
+// commands, tools and any selection bar; then any notice, the filters in a box of their own, the table in
+// its box, then the totals and pagination, which say how many rows match. Each part is set apart by a line
+// or its own box, not by colour. The table is as tall as its rows, and scrolls when they don't fit. The
+// footer is always at the bottom of the screen (mt-auto takes up any spare height above it), so the totals
+// and pagination stay in one place however few rows a filter leaves.
 // The page's text can't be selected, so a drag or double click doesn't highlight it; the tables opt
 // customers' names back in.
 export function ListPage({
+  title,
   crumbs,
+  rows,
+  noun,
   commands,
+  selection,
   csv,
   notice,
   onRefresh,
@@ -49,10 +60,14 @@ export function ListPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 select-none">
+      <h1 className="sr-only">{title}</h1>
       <CommandBar
+        inline
         onRefresh={onRefresh}
         refreshing={refreshing}
-        tools={csv && <ExportCommand {...csv} onProblem={setExportProblem} />}
+        selection={selection}
+        tools={csv && <ExportCommand {...csv} rows={rows} noun={noun} onProblem={setExportProblem} />}
+        heading={<Breadcrumb crumbs={crumbs} />}
         className="mb-1"
       >
         {commands}
@@ -61,10 +76,10 @@ export function ListPage({
       {exportProblem && <ExportProblem message={exportProblem} onDismiss={() => setExportProblem(null)} />}
       {notice}
 
-      <header className="flex flex-col gap-2.5">
-        <PageTitle crumbs={crumbs} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{filters}</div>
-      </header>
+      {/* The filters, in a box like the table's, so they read as their own part of the page. */}
+      <search className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900">
+        {filters}
+      </search>
 
       {children}
 
@@ -74,12 +89,15 @@ export function ListPage({
 }
 
 interface ExportCommandProps extends ListExport {
+  rows: number | undefined;
+  noun: Noun;
   onProblem: (message: string | null) => void;   // why it failed; null when trying again
 }
 
 // Downloads the list as a CSV file: every row the filters match, on every page, with the list's columns.
 // Off when no rows match, or more than one file holds (narrow the filters first). A tool, like Copy link:
-// it acts on the whole list as filtered, not on rows picked from it; on a narrow bar it's just its icon.
+// it acts on the whole list as filtered, not on rows picked from it. Just its icon, so the tooltip starts
+// with its name.
 function ExportCommand({ name, rows, noun: [one, many], load, onProblem }: ExportCommandProps) {
   const [exporting, setExporting] = useState(false);
   const tooMany = rows !== undefined && rows > MAX_EXPORT_ROWS;
@@ -97,23 +115,22 @@ function ExportCommand({ name, rows, noun: [one, many], load, onProblem }: Expor
   }
 
   const title =
-    rows === 0 ? `No ${many} match the filters: there’s nothing to export`
-    : tooMany ? `More than ${formatCount(MAX_EXPORT_ROWS)} ${many} match: narrow the filters to export them`
-    : rows === undefined ? 'Download the list as a CSV file, for a spreadsheet'
-    : `Download ${formatCountOf(rows, one, many)}, every page of the list, as a CSV file for a spreadsheet`;
+    exporting ? 'Exporting…'
+    : rows === 0 ? `Export CSV: no ${many} match the filters, so there’s nothing to export`
+    : tooMany ? `Export CSV: more than ${formatCount(MAX_EXPORT_ROWS)} ${many} match. Narrow the filters to export them`
+    : rows === undefined ? 'Export CSV: download the list as a file for a spreadsheet'
+    : `Export CSV: download ${formatCountOf(rows, one, many)}, every page of the list, as a file for a spreadsheet`;
 
-  const label = exporting ? 'Exporting…' : 'Export CSV';
   return (
     <button
       type="button"
       onClick={run}
       disabled={exporting || rows === 0 || tooMany}
-      aria-label={label}
+      aria-label={exporting ? 'Exporting…' : 'Export CSV'}
       title={title}
-      className={commandButton}
+      className={toolButton}
     >
       <DownloadIcon className={cn(commandIcon, exporting && 'animate-pulse motion-reduce:animate-none')} />
-      <span className={toolLabel}>{label}</span>
     </button>
   );
 }

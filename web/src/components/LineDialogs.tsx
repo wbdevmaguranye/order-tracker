@@ -73,6 +73,7 @@ export function AddLineDialog({ order, onSaved, onStale, onClose }: LineDialogPr
           <STSearchSelect
             label="Product"
             placeholder="Search by name or SKU"
+            tall
             selected={product ? [{ value: String(product.id), label: product.name }] : []}
             onChange={chosen => {
               setProduct(chosen[0] ? (found.current.get(chosen[0].value) ?? null) : null);
@@ -215,7 +216,7 @@ function Figure({ label, live, children }: { label: string; live?: boolean; chil
   return (
     <div>
       <div className="text-sm font-medium">{label}</div>
-      <div className="mt-1 flex h-8.5 items-center tabular-nums" aria-live={live ? 'polite' : undefined}>
+      <div className="mt-1 flex h-9.5 items-center tabular-nums" aria-live={live ? 'polite' : undefined}>
         {children}
       </div>
     </div>

@@ -22,7 +22,7 @@ interface OrdersTableProps {
 // The order list: one row per order. A double click, or a click on the number, opens the order.
 export function OrdersTable({ orders, selectedId, checkedIds, onCheck, ...rest }: OrdersTableProps) {
   const navigate = useNavigate();
-  const back = useBackTo('List');
+  const back = useBackTo('Orders');
 
   const columns: Column<OrderSummary>[] = [
     { header: 'Order', className: 'font-medium', cell: o => <OrderNumber id={o.id} back={back} /> },

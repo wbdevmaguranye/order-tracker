@@ -7,10 +7,10 @@ import type { AddressInput, ProductOption } from '../api/types';
 import { AddressFields } from '../components/AddressFields';
 import { CommandBar, commandButton, commandIcon } from '../components/CommandBar';
 import { CheckIcon, PlusIcon, TrashIcon } from '../components/icons';
-import { PageTitle, type Crumb } from '../components/PageTitle';
+import { Breadcrumb, type Crumb } from '../components/Breadcrumb';
 import { STSearchSelect, type SelectOption } from '../components/STSearchSelect';
-import { readBackTo } from '../hooks/useBackTo';
-import { card, cardHeading, tableHead } from '../lib/cards';
+import { crumbsAbove, readBackTo } from '../hooks/useBackTo';
+import { card, tableHead } from '../lib/cards';
 import { cn } from '../lib/cn';
 import { formatCount, formatCountOf, formatMoney } from '../lib/format';
 import { inputClass } from '../lib/forms';
@@ -201,14 +201,14 @@ export function NewOrderPage() {
   }
 
   const crumbs: Crumb[] = [
-    { label: 'Orders' },
-    { label: back?.label ?? 'List', to: back?.path ?? '/orders' },
+    ...crumbsAbove(back),
     { label: 'New order' },
   ];
 
   return (
     <div className="flex flex-col gap-3">
-      <CommandBar className="mb-1">
+      <h1 className="sr-only">New order</h1>
+      <CommandBar inline heading={<Breadcrumb crumbs={crumbs} />} className="mb-1">
         <button type="submit" form={formId} disabled={busy} className={commandButton}>
           <CheckIcon className={cn(commandIcon, 'text-green-600 dark:text-green-400')} />
           {busy ? 'Placing…' : 'Place order'}
@@ -243,8 +243,8 @@ export function NewOrderPage() {
         resumed && !empty && <Notice>This is the order you started earlier, as you left it.</Notice>
       )}
 
-      <PageTitle crumbs={crumbs} />
-
+      {/* One form in one box: a row for each part, its name on the left, lines between them, and Place order
+          at the foot. */}
       <form
         id={formId}
         noValidate
@@ -253,14 +253,15 @@ export function NewOrderPage() {
           void submit();
         }}
         onKeyDown={onKeyDown}
-        className="mt-1 flex max-w-4xl flex-col gap-4"
+        className={cn(card, 'max-w-4xl divide-y divide-gray-200 dark:divide-gray-800')}
       >
-        <Section title="Customer">
-          <div className="p-4">
+        <FormRow label="Customer">
+          <div>
             <div ref={customerBox} className="max-w-md">
               <STSearchSelect
                 label="Customer"
                 placeholder="Search by name"
+                tall
                 selected={draft.customer ? [{ value: String(draft.customer.id), label: draft.customer.name }] : []}
                 onChange={chosen => {
                   const c = chosen[0];
@@ -275,14 +276,15 @@ export function NewOrderPage() {
             </div>
             {problems.customer && <p className={cn('mt-2', problemText)}>{problems.customer}</p>}
           </div>
-        </Section>
+        </FormRow>
 
-        <Section title="Line items" count={draft.lines.length}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 px-4 py-3 dark:border-gray-800">
+        <FormRow label="Products" count={draft.lines.length}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div ref={productBox} className="w-full max-w-md">
               <STSearchSelect
                 label="Add a product"
                 placeholder="Add a product: search by name or SKU"
+                tall
                 selected={[]}
                 onChange={chosen => addProduct(chosen[0])}
                 loadOptions={loadProducts}
@@ -293,101 +295,109 @@ export function NewOrderPage() {
               {lineNote ?? 'Each line keeps today’s price.'}
             </p>
           </div>
-          <table ref={linesBox} className="min-w-full text-sm">
-            <thead className={tableHead}>
-              <tr>
-                <th className="px-4 py-2 font-medium">Product</th>
-                <th className="px-4 py-2 font-medium">SKU</th>
-                <th className="w-32 px-4 py-2 text-right font-medium">Qty</th>
-                <th className="px-4 py-2 text-right font-medium">Unit price</th>
-                <th className="px-4 py-2 text-right font-medium">Line total</th>
-                <th className="w-px py-2 pr-3 pl-2">
-                  <span className="sr-only">Remove</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {counted.length === 0 ? (
+          {/* The lines, framed: a table in the form, not a part of its own. */}
+          <div className="mt-3 overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
+            <table ref={linesBox} className="min-w-full text-sm">
+              <thead className={tableHead}>
                 <tr>
-                  <td colSpan={6} className={cn('px-4 py-6 text-center', muted)}>
-                    No products yet. Search for one above to add it.
-                  </td>
+                  <th className="px-4 py-2 font-medium">Product</th>
+                  <th className="px-4 py-2 font-medium">SKU</th>
+                  <th className="w-32 px-4 py-2 text-right font-medium">Qty</th>
+                  <th className="px-4 py-2 text-right font-medium">Unit price</th>
+                  <th className="px-4 py-2 text-right font-medium">Line total</th>
+                  <th className="w-px py-2 pr-3 pl-2">
+                    <span className="sr-only">Remove</span>
+                  </th>
                 </tr>
-              ) : (
-                counted.map(line => {
-                  const bad = line.qty === null && (tried || line.quantity.trim() !== '');
-                  return (
-                    <tr key={line.productId}>
-                      <td className="px-4 py-2">{line.name}</td>
-                      <td className={cn('px-4 py-2 font-mono text-xs', muted)}>{line.sku}</td>
-                      <td className="px-4 py-1.5 text-right">
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={MAX_QUANTITY}
-                          step={1}
-                          value={line.quantity}
-                          onChange={e =>
-                            update(d => ({
-                              ...d,
-                              lines: d.lines.map(l => (l.productId === line.productId ? { ...l, quantity: e.target.value } : l)),
-                            }))
-                          }
-                          onFocus={e => e.target.select()}
-                          aria-label={`Quantity of ${line.name}`}
-                          aria-invalid={bad}
-                          data-product={line.productId}
-                          className={cn(
-                            inputClass,
-                            'mt-0 ml-auto w-24 text-right tabular-nums',
-                            bad && 'border-red-500 focus:border-red-500 focus:ring-red-500/30 dark:border-red-400',
-                          )}
-                        />
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.price)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">
-                        {line.qty === null ? <span className={muted}>–</span> : formatMoney(line.qty * line.price)}
-                      </td>
-                      <td className="py-1 pr-3 pl-2">
-                        <button
-                          type="button"
-                          onClick={() => removeLine(line.productId)}
-                          aria-label={`Remove ${line.name}`}
-                          title="Remove line"
-                          className="inline-flex size-7 items-center justify-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700 dark:text-gray-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
-                        >
-                          <TrashIcon className="size-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {counted.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className={cn('px-4 py-6 text-center', muted)}>
+                      No products yet. Search for one above to add it.
+                    </td>
+                  </tr>
+                ) : (
+                  counted.map(line => {
+                    const bad = line.qty === null && (tried || line.quantity.trim() !== '');
+                    return (
+                      <tr key={line.productId}>
+                        <td className="px-4 py-2">{line.name}</td>
+                        <td className={cn('px-4 py-2 font-mono text-xs', muted)}>{line.sku}</td>
+                        <td className="px-4 py-1.5 text-right">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={MAX_QUANTITY}
+                            step={1}
+                            value={line.quantity}
+                            onChange={e =>
+                              update(d => ({
+                                ...d,
+                                lines: d.lines.map(l => (l.productId === line.productId ? { ...l, quantity: e.target.value } : l)),
+                              }))
+                            }
+                            onFocus={e => e.target.select()}
+                            aria-label={`Quantity of ${line.name}`}
+                            aria-invalid={bad}
+                            data-product={line.productId}
+                            className={cn(
+                              inputClass,
+                              'mt-0 ml-auto w-24 py-1.5 text-right tabular-nums',
+                              bad && 'border-red-500 focus:border-red-500 focus:ring-red-500/30 dark:border-red-400',
+                            )}
+                          />
+                        </td>
+                        <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.price)}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">
+                          {line.qty === null ? <span className={muted}>–</span> : formatMoney(line.qty * line.price)}
+                        </td>
+                        <td className="py-1 pr-3 pl-2">
+                          <button
+                            type="button"
+                            onClick={() => removeLine(line.productId)}
+                            aria-label={`Remove ${line.name}`}
+                            title="Remove line"
+                            className="inline-flex size-7 items-center justify-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700 dark:text-gray-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
+                          >
+                            <TrashIcon className="size-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+              {counted.length > 0 && (
+                <tfoot className="border-t border-gray-200 font-medium dark:border-gray-800">
+                  <tr>
+                    <td colSpan={2} className="px-4 py-3">
+                      Total
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums" title="Units">
+                      {formatCount(units)}
+                    </td>
+                    <td />
+                    <td className="px-4 py-3 text-right tabular-nums">{formatMoney(total)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
               )}
-            </tbody>
-            {counted.length > 0 && (
-              <tfoot className="border-t border-gray-200 font-medium dark:border-gray-800">
-                <tr>
-                  <td colSpan={2} className="px-4 py-3">
-                    Total
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums" title="Units">
-                    {formatCount(units)}
-                  </td>
-                  <td />
-                  <td className="px-4 py-3 text-right tabular-nums">{formatMoney(total)}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            )}
-          </table>
-          {problems.lines && <p className={cn('border-t border-gray-200 px-4 py-3 dark:border-gray-800', problemText)}>{problems.lines}</p>}
-        </Section>
+            </table>
+          </div>
+          {problems.lines && <p className={cn('mt-2', problemText)}>{problems.lines}</p>}
+        </FormRow>
 
-        <Section
-          title="Shipping address"
-          aside={
-            draft.address ? (
+        <FormRow label="Ship to">
+          {draft.address ? (
+            <div ref={addressBox} className="max-w-lg space-y-4 text-sm">
+              <AddressFields
+                values={draft.address}
+                setValues={change => update(d => ({ ...d, address: change(d.address ?? addressInput(null)) }))}
+                customer={draft.customer?.name ?? 'The customer'}
+              />
+              {problems.address && <p className={problemText}>{problems.address}</p>}
               <button
                 type="button"
                 onClick={() => update(d => ({ ...d, address: null }))}
@@ -395,7 +405,9 @@ export function NewOrderPage() {
               >
                 Remove address
               </button>
-            ) : (
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <button
                 type="button"
                 onClick={() => {
@@ -407,24 +419,12 @@ export function NewOrderPage() {
                 <PlusIcon className="size-4" aria-hidden />
                 Add address
               </button>
-            )
-          }
-        >
-          {draft.address ? (
-            <div ref={addressBox} className="max-w-lg space-y-4 p-4 text-sm">
-              <AddressFields
-                values={draft.address}
-                setValues={change => update(d => ({ ...d, address: change(d.address ?? addressInput(null)) }))}
-                customer={draft.customer?.name ?? 'The customer'}
-              />
-              {problems.address && <p className={problemText}>{problems.address}</p>}
+              <p className={cn('text-sm', muted)}>Optional. It can also be added after the order’s placed, until it ships.</p>
             </div>
-          ) : (
-            <p className={cn('p-4 text-sm', muted)}>None yet. It can be added once the order’s placed, until it ships.</p>
           )}
-        </Section>
+        </FormRow>
 
-        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-6">
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-4 py-3">
           {failed && (
             <p role="alert" className={cn('mr-auto', problemText)}>
               {failed}
@@ -444,18 +444,16 @@ export function NewOrderPage() {
   );
 }
 
-// A section of the form: a card with its title (and how many things are in it) across the top.
-function Section({ title, count, aside, children }: { title: string; count?: number; aside?: ReactNode; children: ReactNode }) {
+// A part of the form: its name on the left (with how many things are in it), what to fill in on the right.
+// On a narrow screen the name goes above. sm:pt-1.5: the name level with the middle of the first box.
+function FormRow({ label, count, children }: { label: string; count?: number; children: ReactNode }) {
   return (
-    <section className={card}>
-      <div className={cn(cardHeading, 'min-h-13 py-2')}>
-        <h2 className="text-sm font-semibold">
-          {title}
-          {!!count && <span className={cn('ml-1.5 font-normal tabular-nums', muted)}>{formatCount(count)}</span>}
-        </h2>
-        {aside}
-      </div>
-      {children}
+    <section className="grid gap-x-6 gap-y-2 px-4 py-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <h2 className="text-sm font-semibold sm:pt-2">
+        {label}
+        {!!count && <span className={cn('ml-1.5 font-normal tabular-nums', muted)}>{formatCount(count)}</span>}
+      </h2>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

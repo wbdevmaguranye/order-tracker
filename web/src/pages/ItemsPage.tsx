@@ -28,13 +28,16 @@ export function ItemsPage() {
 
   return (
     <ListPage
+      title="Order items"
       crumbs={[{ label: 'Orders', to: '/orders' }, { label: 'Items' }]}
+      rows={data?.totalCount}
+      noun={['item', 'items']}
       onRefresh={() => {
         reload();
         totals.reload();
       }}
       refreshing={loading || totals.loading}
-      csv={{ name: 'order-items', rows: data?.totalCount, noun: ['item', 'items'], load: () => exportItems(filter) }}
+      csv={{ name: 'order-items', load: () => exportItems(filter) }}
       filters={
         <>
           <ProductFilterField productIds={productIds} setFilters={setFilters} />

@@ -33,6 +33,7 @@ interface STSearchSelectProps {
   single?: boolean;  // one choice only: picking another replaces it, and the list closes
   openOnFocus?: boolean; // the list opens when the box gets the cursor, e.g. put there once the choices are ready
   inputMode?: 'text' | 'numeric';
+  tall?: boolean;     // as tall as a form's text boxes (in a modal, say); otherwise compact, for a filter row
   className?: string; // the box's width
 }
 
@@ -54,6 +55,7 @@ export function STSearchSelect({
   single = false,
   openOnFocus = false,
   inputMode = 'text',
+  tall = false,
   className,
 }: STSearchSelectProps) {
   const listId = useId();
@@ -239,7 +241,10 @@ export function STSearchSelect({
     <div ref={rootRef} className={cn('relative', className)}>
       <div
         onMouseDown={onBoxMouseDown}
-        className="flex min-h-7 w-full cursor-text items-center gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-0.5 text-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900"
+        className={cn(
+          'flex w-full cursor-text items-center gap-1 rounded-md border border-gray-300 bg-white text-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900',
+          tall ? 'min-h-9.5 px-2 py-1' : 'min-h-7 px-1.5 py-0.5',
+        )}
       >
         {/* The chips and the typing space; the clear button and chevron stay outside it, so they never get pushed out of the box. */}
         <div ref={chipsRef} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-clip">

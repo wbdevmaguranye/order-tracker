@@ -12,15 +12,14 @@ import {
 import { cn } from '../lib/cn';
 import { formatCount, formatCountOf } from '../lib/format';
 import { actionIcon, actionLabel, barStatuses, cantPhrase, isFinal } from '../lib/statusActions';
-import { commandButton, commandIcon, CommandDivider } from './CommandBar';
+import { commandIcon, CommandDivider, selectionButton, selectionDivider } from './CommandBar';
 import { XIcon } from './icons';
 import { StatusChangeDialog } from './StatusChangeDialog';
 
 interface BulkStatusCommandsProps {
-  orders: SelectedOrder[];            // the selected orders, on any page of the list
+  orders: SelectedOrder[];            // the selected orders, on any page of the list (at least one)
   elsewhere: number;                  // how many of them are on other pages
   matching: number | undefined;       // how many orders match the filters, all pages; undefined until loaded
-  pageAllTicked: boolean;             // every order on this page is selected: offer all matching ones
   onSelectAll: () => Promise<void>;   // select every order that matches the filters
   onClear: () => void;                // unselect them all
   onChanged: (outcome: BulkOutcome) => void; // a change was made: unselect them, fetch the list again, say what it did
@@ -29,34 +28,29 @@ interface BulkStatusCommandsProps {
 // How each change is put on the bar, in the question and in the outcome. n: "3 orders".
 const words: Record<
   OrderStatus,
-  { verb: string; title: (n: string) => string; done: (n: string) => string; hint: string }
+  { title: (n: string) => string; done: (n: string) => string; hint: string }
 > = {
   New: {
-    verb: 'move back to New',
     title: n => `Move ${n} back to New?`,
     done: n => `${n} moved back to New.`,
     hint: 'For example: picked by mistake',
   },
   Picking: {
-    verb: 'start picking',
     title: n => `Start picking ${n}?`,
     done: n => `Picking started for ${n}.`,
     hint: 'For example: morning pick list',
   },
   Shipped: {
-    verb: 'mark as shipped',
     title: n => `Mark ${n} as shipped?`,
     done: n => `${n} marked as shipped.`,
     hint: 'For example: DHL collection at 2pm',
   },
   Delivered: {
-    verb: 'mark as delivered',
     title: n => `Mark ${n} as delivered?`,
     done: n => `${n} marked as delivered.`,
     hint: 'For example: signed for at reception',
   },
   Cancelled: {
-    verb: 'cancel',
     title: n => `Cancel ${n}?`,
     done: n => `${n} cancelled.`,
     hint: 'For example: the customer asked to cancel',
@@ -94,15 +88,15 @@ export interface BulkOutcome {
   stopped?: Stopped;
 }
 
-// The order list's commands: a status change for the selected orders, then what's selected. Every change
-// is always there, greyed out until a selected order can make it. Every bulk change asks first: it can't
-// be undone, and it reaches orders out of sight on other pages. It's sent MAX_BULK_ORDERS at a time, with
-// progress.
+// The order list's selection bar, shown on the command bar while orders are ticked: what's selected (with
+// a button to clear it, and one to select every matching order), then a status change for them. Every
+// change is always there, greyed out when none of the selected orders can make it, with a count when only
+// some can. Every bulk change asks first: it can't be undone, and it reaches orders out of sight on other
+// pages. It's sent MAX_BULK_ORDERS at a time, with progress.
 export function BulkStatusCommands({
   orders,
   elsewhere,
   matching,
-  pageAllTicked,
   onSelectAll,
   onClear,
   onChanged,
@@ -120,10 +114,10 @@ export function BulkStatusCommands({
     c => barStatuses.includes(c.to) || c.applies.length > 0,
   );
   const tooMany = orders.length > MAX_MATCHING;
-  const noneCanChange = orders.length > 0 && changes.every(c => c.applies.length === 0);
+  const noneCanChange = changes.every(c => c.applies.length === 0);
   const allMatching = matching !== undefined && orders.length === matching && matching > 1;
-  // With the whole page selected and more orders matching: how many, to offer selecting them all.
-  const moreMatching = pageAllTicked && matching !== undefined && matching > orders.length ? matching : null;
+  // More orders match than are selected: how many, to offer selecting them all.
+  const moreMatching = matching !== undefined && matching > orders.length ? matching : null;
 
   async function change(to: OrderStatus, targets: SelectedOrder[], note: string) {
     setBusy(true);
@@ -166,23 +160,73 @@ export function BulkStatusCommands({
     }
   }
 
-  // Why a change is greyed out, or who it leaves out: on its tooltip.
+  // What a change's tooltip says: who it applies to (the count on it, when only some), or why it's greyed out.
   function tip(to: OrderStatus, applies: number) {
-    if (orders.length === 0) return `Select orders to ${words[to].verb}`;
+    const n = orders.length;
     if (tooMany) return `Select up to ${formatCount(MAX_MATCHING)} orders to change at a time`;
-    if (applies === 0)
-      return orders.length === 1
-        ? `The selected order can’t ${cantPhrase[to]}`
-        : `None of the selected orders can ${cantPhrase[to]}`;
-    if (applies < orders.length) return `${formatCount(applies)} of the ${formatCount(orders.length)} selected orders can ${cantPhrase[to]}`;
-    return undefined;
+    if (n === 1) return `The selected order ${applies ? 'can' : 'can’t'} ${cantPhrase[to]}`;
+    if (applies === 0) return `None of the ${formatCount(n)} selected orders can ${cantPhrase[to]}`;
+    if (applies < n) return `${formatCount(applies)} of the ${formatCount(n)} selected orders can ${cantPhrase[to]}`;
+    return `All ${formatCount(n)} selected orders can ${cantPhrase[to]}`;
   }
 
   const asked = changes.find(c => c.to === asking);
-  const link = 'font-medium text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-400';
+  const onPage = orders.length - elsewhere;
+  const note = 'px-2 text-sm whitespace-nowrap';
 
   return (
     <>
+      <button
+        type="button"
+        onClick={onClear}
+        disabled={busy || selectingAll}
+        aria-label="Clear selection"
+        title="Clear selection"
+        className={selectionButton}
+      >
+        <XIcon className={cn(commandIcon, 'text-orange-700 dark:text-orange-300')} />
+      </button>
+
+      {/* How many are selected. Those on other pages are said on a wide bar; on a narrower one, in the
+          tooltip (and always to screen readers). */}
+      <span
+        title={elsewhere > 0 ? `${formatCount(onPage)} on this page, ${formatCount(elsewhere)} on other pages` : undefined}
+        className="pr-2 text-sm font-semibold whitespace-nowrap text-orange-900 tabular-nums dark:text-orange-100"
+      >
+        {allMatching ? `All ${formatCount(orders.length)} selected` : `${formatCount(orders.length)} selected`}
+        {elsewhere > 0 && (
+          <>
+            <span aria-hidden className="hidden font-normal text-orange-800/80 @7xl:inline dark:text-orange-200/70">
+              {' '}({formatCount(elsewhere)} on other pages)
+            </span>
+            <span className="sr-only">, {formatCount(elsewhere)} of them on other pages</span>
+          </>
+        )}
+      </span>
+
+      {/* Every order the filters match, on every page: up to MAX_MATCHING, which a change can take at once. */}
+      {moreMatching !== null && (
+        <button
+          type="button"
+          onClick={selectAll}
+          disabled={selectingAll || busy || moreMatching > MAX_MATCHING}
+          aria-label={`Select all ${formatCountOf(moreMatching, 'matching order', 'matching orders')}`}
+          title={
+            moreMatching > MAX_MATCHING
+              ? `Narrow the filters to ${formatCount(MAX_MATCHING)} or fewer to select them all`
+              : `Select all ${formatCount(moreMatching)} orders that match the filters, on every page`
+          }
+          className={cn(
+            selectionButton,
+            'text-blue-700 enabled:hover:text-blue-800 dark:text-blue-300 dark:enabled:hover:text-blue-200',
+          )}
+        >
+          {selectingAll ? 'Selecting…' : `Select all ${formatCount(moreMatching)}`}
+        </button>
+      )}
+
+      <CommandDivider className={selectionDivider} />
+
       <div role="group" aria-label="Change the status of the selected orders" className="flex flex-wrap items-center gap-0.5">
         {changes.map(({ to, applies }) => {
           const Icon = actionIcon[to];
@@ -197,7 +241,7 @@ export function BulkStatusCommands({
                 setError(null);
                 setAsking(to);
               }}
-              className={commandButton}
+              className={selectionButton}
             >
               <Icon
                 className={cn(
@@ -205,10 +249,10 @@ export function BulkStatusCommands({
                   to === 'Cancelled' ? 'text-red-600 dark:text-red-400' : 'text-orange-600 dark:text-orange-400',
                 )}
               />
-              {to === 'Cancelled' ? 'Cancel orders' : actionLabel[to]}
-              {/* When only some selected orders can make this change: how many. */}
+              {to !== 'Cancelled' ? actionLabel[to] : orders.length === 1 ? 'Cancel order' : 'Cancel orders'}
+              {/* When only some selected orders can make this change: how many (the tooltip says of how many). */}
               {partial && (
-                <span className="rounded-full bg-orange-100 px-1.5 text-xs font-semibold text-orange-800 tabular-nums dark:bg-orange-500/20 dark:text-orange-200">
+                <span className="rounded-full bg-orange-200/70 px-1.5 text-xs font-semibold text-orange-900 tabular-nums dark:bg-orange-500/25 dark:text-orange-100">
                   <span className="sr-only">for </span>
                   {formatCount(applies.length)}
                   <span className="sr-only"> of them</span>
@@ -219,75 +263,23 @@ export function BulkStatusCommands({
         })}
       </div>
 
-      <CommandDivider />
-
-      {/* What's selected. It takes the rest of the line, and wraps inside it when it needs more room,
-          so it stays beside the commands. */}
-      <div className="flex min-h-8 min-w-56 flex-1 basis-0 flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-sm">
-        {orders.length === 0 ? (
-          <span className="text-gray-500 dark:text-gray-400">Select orders to change their status.</span>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-orange-50 py-0.5 pr-0.5 pl-2 font-semibold text-orange-800 ring-1 ring-orange-200 ring-inset dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/30">
-              {allMatching ? `All ${formatCount(orders.length)} selected` : `${formatCount(orders.length)} selected`}
-              <button
-                type="button"
-                onClick={onClear}
-                disabled={busy || selectingAll}
-                aria-label="Clear selection"
-                title="Clear selection"
-                className="rounded p-0.5 text-orange-700 hover:bg-orange-100 disabled:opacity-50 dark:text-orange-300 dark:hover:bg-orange-500/20"
-              >
-                <XIcon className="size-3.5" />
-              </button>
-            </span>
-            {elsewhere > 0 && (
-              <span className="text-gray-500 dark:text-gray-400">({formatCount(elsewhere)} on other pages)</span>
-            )}
-            {moreMatching !== null &&
-              (moreMatching <= MAX_MATCHING ? (
-                <button
-                  type="button"
-                  onClick={selectAll}
-                  disabled={selectingAll || busy}
-                  aria-label={`Select all ${formatCountOf(moreMatching, 'matching order', 'matching orders')}`}
-                  className={link}
-                >
-                  {/* On a narrow bar, "Select all 82": the count under the bar says what they are. */}
-                  {selectingAll ? (
-                    'Selecting…'
-                  ) : (
-                    <>
-                      Select all {formatCount(moreMatching)}
-                      <span className="hidden @6xl:inline"> matching orders</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <span className="text-gray-500 dark:text-gray-400">
-                  To select all {formatCount(moreMatching)} matching orders, narrow the filters to{' '}
-                  {formatCount(MAX_MATCHING)} or fewer.
-                </span>
-              ))}
-            {tooMany ? (
-              <span className="text-red-700 dark:text-red-300">
-                Select up to {formatCount(MAX_MATCHING)} orders to change at a time.
-              </span>
-            ) : (
-              noneCanChange && (
-                <span className="text-gray-500 dark:text-gray-400">
-                  {orders.length === 1 ? 'Its status is final.' : 'Their statuses are final: none can change.'}
-                </span>
-              )
-            )}
-            {selectAllError && (
-              <span role="alert" className="text-red-700 dark:text-red-300">
-                {selectAllError}
-              </span>
-            )}
-          </>
-        )}
-      </div>
+      {/* Why every change is greyed out. Each change's tooltip says it too. */}
+      {tooMany ? (
+        <span className={cn(note, 'text-red-700 dark:text-red-300')}>
+          Up to {formatCount(MAX_MATCHING)} orders can change at a time
+        </span>
+      ) : (
+        noneCanChange && (
+          <span className={cn(note, 'text-orange-900/80 dark:text-orange-100/70')}>
+            {orders.length === 1 ? 'Its status is final' : 'Their statuses are final'}
+          </span>
+        )
+      )}
+      {selectAllError && (
+        <span role="alert" className={cn(note, 'text-red-700 dark:text-red-300')}>
+          Couldn’t select them all: {selectAllError}
+        </span>
+      )}
 
       {asked && (
         <BulkDialog
